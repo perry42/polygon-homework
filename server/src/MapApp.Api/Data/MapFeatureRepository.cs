@@ -8,14 +8,48 @@ namespace MapApp.Api.Data;
 public sealed class MapFeatureRepository : IMapFeatureRepository
 {
     private readonly MapAppDatabase _database;
+    private readonly ILogger<MapFeatureRepository> _logger;
 
-    public MapFeatureRepository(MapAppDatabase database)
+    public MapFeatureRepository(MapAppDatabase database, ILogger<MapFeatureRepository> logger)
     {
         _database = database;
+        _logger = logger;
     }
 
-    public Task InsertManyAsync(IReadOnlyCollection<MapFeature> features, CancellationToken cancellationToken) =>
-        _database.Features.InsertManyAsync(features, cancellationToken: cancellationToken);
+    /// <summary>
+    /// Ids are assigned before the write so that, if MongoDB rejects the batch halfway (the
+    /// documents before the bad one are already stored), exactly those documents can be removed.
+    /// The cleanup ignores the caller's cancellation token on purpose: a cancelled request must
+    /// not leave a partial batch behind.
+    /// </summary>
+    public async Task InsertManyAsync(IReadOnlyCollection<MapFeature> features, CancellationToken cancellationToken)
+    {
+        foreach (var feature in features)
+        {
+            feature.Id ??= ObjectId.GenerateNewId().ToString();
+        }
+
+        try
+        {
+            await _database.Features.InsertManyAsync(features, cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await DeleteByIdsAsync(features.Select(f => f.Id!).ToList(), CancellationToken.None);
+            }
+            catch (Exception cleanupFailure)
+            {
+                _logger.LogError(cleanupFailure, "Could not remove the partially inserted batch.");
+            }
+
+            throw;
+        }
+    }
+
+    public Task DeleteByIdsAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken) =>
+        _database.Features.DeleteManyAsync(Builders<MapFeature>.Filter.In(f => f.Id, ids), cancellationToken);
 
     public async Task<IReadOnlyList<PolygonFeature>> GetPolygonsAsync(CancellationToken cancellationToken)
     {

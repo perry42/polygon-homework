@@ -39,10 +39,10 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var problem = exception switch
         {
             RequestValidationException validation => BuildValidationProblem(validation.Errors),
-            BadHttpRequestException badRequest => LogAndBuild(exception, badRequest.StatusCode, "The request could not be processed."),
-            JsonException => LogAndBuild(exception, StatusCodes.Status400BadRequest, "The request body is not valid JSON."),
-            MongoWriteException { WriteError.Code: GeoKeyExtractionErrorCode } => BuildGeometryProblem(exception),
-            MongoBulkWriteException { WriteErrors: [{ Code: GeoKeyExtractionErrorCode }, ..] } => BuildGeometryProblem(exception),
+            BadHttpRequestException badRequest => BuildClientError(exception, badRequest.StatusCode, "The request could not be processed."),
+            JsonException => BuildClientError(exception, StatusCodes.Status400BadRequest, "The request body is not valid JSON."),
+            MongoWriteException { WriteError.Code: GeoKeyExtractionErrorCode } => BuildGeometryProblem(),
+            MongoBulkWriteException bulk when bulk.WriteErrors.Any(e => e.Code == GeoKeyExtractionErrorCode) => BuildGeometryProblem(),
             _ => BuildServerError(httpContext, exception),
         };
 
@@ -70,9 +70,10 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Detail = "Request validation failed.",
         };
 
-    private ProblemDetails LogAndBuild(Exception exception, int status, string detail)
+    /// <summary>Client mistakes are logged at Warning with the exception type only: no stack trace, no user-controlled text.</summary>
+    private ProblemDetails BuildClientError(Exception exception, int status, string detail)
     {
-        _logger.LogWarning(exception, "Client request rejected with status {Status}.", status);
+        _logger.LogWarning("Client request rejected with status {Status} ({ExceptionType}).", status, exception.GetType().Name);
         return new ProblemDetails
         {
             Type = TypeFor(status),
@@ -82,9 +83,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         };
     }
 
-    private ValidationProblemDetails BuildGeometryProblem(Exception exception)
+    private ValidationProblemDetails BuildGeometryProblem()
     {
-        _logger.LogWarning(exception, "MongoDB rejected a polygon the validator accepted.");
+        _logger.LogWarning("MongoDB rejected a polygon geometry that passed validation.");
         return BuildValidationProblem(new Dictionary<string, string[]>
         {
             ["vertices"] = ["The polygon geometry is not valid."],
@@ -93,7 +94,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
     private ProblemDetails BuildServerError(HttpContext httpContext, Exception exception)
     {
-        _logger.LogError(exception, "Unhandled exception while processing {Method} {Path}.", httpContext.Request.Method, httpContext.Request.Path);
+        _logger.LogError(exception, "Unhandled exception while processing a {Method} request.", httpContext.Request.Method);
         return new ProblemDetails
         {
             Type = TypeFor(StatusCodes.Status500InternalServerError),
