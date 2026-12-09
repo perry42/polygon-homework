@@ -15,11 +15,16 @@ public static partial class ValidationResponseFactory
     [GeneratedRegex(@"(^|\.)([A-Z])")]
     private static partial Regex PascalSegment();
 
-    /// <summary>Builds the 400 response for an invalid model state.</summary>
+    /// <summary>
+    /// Builds the 400 response for an invalid model state. MVC also reports a key named after the
+    /// action parameter ("items") whenever its body fails to bind; that is internal noise, so it is
+    /// dropped, and the root path <c>$</c> is used if nothing else explains the failure.
+    /// </summary>
     public static IActionResult Create(ActionContext context)
     {
+        var parameterNames = context.ActionDescriptor.Parameters.Select(p => p.Name).ToHashSet();
         var errors = context.ModelState
-            .Where(entry => entry.Value is { Errors.Count: > 0 })
+            .Where(entry => entry.Value is { Errors.Count: > 0 } && !parameterNames.Contains(entry.Key))
             .GroupBy(entry => NormalizeKey(entry.Key))
             .ToDictionary(
                 group => group.Key,
@@ -27,6 +32,11 @@ public static partial class ValidationResponseFactory
                     .SelectMany(entry => entry.Value!.Errors.Select(error => MessageFor(entry.Key, error)))
                     .Distinct()
                     .ToArray());
+
+        if (errors.Count == 0)
+        {
+            errors["$"] = ["The request body is required and must be a JSON array."];
+        }
 
         var problem = new ValidationProblemDetails(errors)
         {
