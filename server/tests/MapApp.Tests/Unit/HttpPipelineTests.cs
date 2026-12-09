@@ -3,6 +3,8 @@ using System.Text.Json;
 using MapApp.Api.Infrastructure;
 using MapApp.Api.Validation;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,13 +35,16 @@ public class HttpPipelineTests : IAsyncLifetime
                 })
                 .Configure(app =>
                 {
-                    app.UseExceptionHandler();
                     app.UseCors(CorsExtensions.PolicyName);
+                    app.UseExceptionHandler();
                     app.UseRouting();
                     app.UseEndpoints(endpoints =>
                     {
                         endpoints.MapGet("/ok", () => "ok");
                         endpoints.MapGet("/boom", (Func<string>)(() => throw new InvalidOperationException("mongodb://user:pw@host secret")));
+                        endpoints.MapGet("/oversize", (Func<string>)(() => throw new BadHttpRequestException("too big", StatusCodes.Status413PayloadTooLarge)));
+                        endpoints.MapGet("/malformed", (Func<string>)(() => throw new BadHttpRequestException("bad", StatusCodes.Status400BadRequest)));
+                        endpoints.MapGet("/badjson", (Func<string>)(() => throw new JsonException("secret path $.x")));
                         endpoints.MapGet("/invalid", (Func<string>)(() => throw new RequestValidationException(
                             new Dictionary<string, string[]> { ["[0].position"] = ["Latitude must be between -90 and 90."] })));
                     });
@@ -138,5 +143,30 @@ public class HttpPipelineTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("Latitude must be between -90 and 90.", body.GetProperty("errors").GetProperty("[0].position")[0].GetString());
+    }
+
+    [Fact]
+    public async Task ServerError_StillCarriesCorsHeaders()
+    {
+        var response = await SendAsync(HttpMethod.Get, "/boom", "http://localhost:5173");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("http://localhost:5173", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+    }
+
+    [Theory]
+    [InlineData("/oversize", HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData("/malformed", HttpStatusCode.BadRequest)]
+    [InlineData("/badjson", HttpStatusCode.BadRequest)]
+    public async Task ClientErrors_AreProblemJsonWithTheirOwnStatusAndNoLeak(string path, HttpStatusCode expected)
+    {
+        var response = await _client.GetAsync(path);
+        var raw = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal((int)expected, JsonDocument.Parse(raw).RootElement.GetProperty("status").GetInt32());
+        Assert.DoesNotContain("secret", raw);
+        Assert.DoesNotContain("too big", raw);
     }
 }

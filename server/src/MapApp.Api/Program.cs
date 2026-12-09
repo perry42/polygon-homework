@@ -3,12 +3,24 @@ using MapApp.Api.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
+    kestrel.Limits.MaxRequestHeadersTotalSize = 16 * 1024;
+    kestrel.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+    kestrel.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+});
+
 builder.Services.AddMongoPersistence(builder.Configuration);
-builder.Services.AddMapAppCors();
+builder.Services.AddMapAppCors(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen();
+}
 
 var app = builder.Build();
 
@@ -22,8 +34,8 @@ catch (Exception ex) when (ex is TimeoutException or MongoDB.Driver.MongoExcepti
     return 1;
 }
 
-app.UseExceptionHandler();
 app.UseCors(CorsExtensions.PolicyName);
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
@@ -33,3 +45,6 @@ if (app.Environment.IsDevelopment())
 
 await app.RunAsync();
 return 0;
+
+/// <summary>Makes the entry point visible to <c>WebApplicationFactory</c> in integration tests.</summary>
+public partial class Program;
