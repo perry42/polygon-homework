@@ -171,4 +171,43 @@ public class FeatureValidatorTests
 
         Assert.Equal(["[1].position"], errors.Keys);
     }
+
+    [Fact]
+    public void ClosedRingOf501Points_IsAcceptedBecauseTheClosingPointIsDropped()
+    {
+        var ring = Circle(500).Append(Circle(500)[0]).ToArray();
+
+        Assert.Empty(Validate(ring));
+    }
+
+    [Fact]
+    public void HugeVertexArray_IsRejectedWithASingleErrorBeforeAnyPerVertexWork()
+    {
+        var vertices = Enumerable.Range(0, 5000).Select(_ => new[] { double.NaN, double.NaN }).ToArray();
+
+        var errors = Validate(vertices);
+
+        var message = Assert.Single(Assert.Single(errors).Value);
+        Assert.Contains("at most 500", message);
+    }
+
+    [Fact]
+    public void ReportedErrors_AreCappedSoTheResponseCannotAmplifyTheRequest()
+    {
+        var items = Enumerable.Range(0, 100).Select(_ => Marker(999, 999)).ToList();
+
+        var errors = FeatureValidator.ValidateObjects(items);
+
+        Assert.Equal(FeatureValidator.MaxReportedErrors, errors.Values.Sum(messages => messages.Length));
+    }
+
+    [Fact]
+    public void ReportedErrors_AreCappedWithinASinglePolygon()
+    {
+        var vertices = Enumerable.Range(0, 400).Select(_ => new[] { 999.0, 999.0 }).ToArray();
+
+        var errors = Validate(vertices);
+
+        Assert.Equal(FeatureValidator.MaxReportedErrors, errors.Count);
+    }
 }

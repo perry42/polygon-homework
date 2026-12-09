@@ -18,6 +18,9 @@ public static class FeatureValidator
     public const double MinAltitude = -500;
     public const double MaxAltitude = 100_000;
 
+    /// <summary>Upper bound on reported errors per request, so a 400 cannot be larger than the request that caused it.</summary>
+    public const int MaxReportedErrors = 20;
+
     /// <summary>Validates a bulk polygon request.</summary>
     public static IReadOnlyDictionary<string, string[]> ValidatePolygons(IReadOnlyList<CreatePolygonDto>? items)
     {
@@ -27,7 +30,7 @@ public static class FeatureValidator
             return errors.ToDictionary();
         }
 
-        for (var i = 0; i < items!.Count; i++)
+        for (var i = 0; i < items!.Count && !errors.IsFull; i++)
         {
             var path = $"[{i}]";
             var item = items[i];
@@ -54,7 +57,7 @@ public static class FeatureValidator
             return errors.ToDictionary();
         }
 
-        for (var i = 0; i < items!.Count; i++)
+        for (var i = 0; i < items!.Count && !errors.IsFull; i++)
         {
             var path = $"[{i}]";
             var item = items[i];
@@ -127,8 +130,14 @@ public static class FeatureValidator
             return;
         }
 
+        if (vertices.Length > MaxVertices + 1)
+        {
+            errors.Add(key, $"A polygon can have at most {MaxVertices} vertices.");
+            return;
+        }
+
         var coordinatesValid = true;
-        for (var j = 0; j < vertices.Length; j++)
+        for (var j = 0; j < vertices.Length && !errors.IsFull; j++)
         {
             var error = vertices[j] is null ? "Vertex must be a [lat, lon] pair." : CoordinateError(vertices[j]);
             if (error is not null)
@@ -210,8 +219,18 @@ public static class FeatureValidator
     {
         private readonly Dictionary<string, List<string>> _errors = [];
 
+        private int _count;
+
+        public bool IsFull => _count >= MaxReportedErrors;
+
         public void Add(string key, string message)
         {
+            if (IsFull)
+            {
+                return;
+            }
+
+            _count++;
             if (!_errors.TryGetValue(key, out var messages))
             {
                 messages = [];
