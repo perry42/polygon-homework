@@ -1,5 +1,6 @@
 using MapApp.Api.Data;
 using MapApp.Api.Infrastructure;
+using MapApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,9 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 builder.Services.AddMongoPersistence(builder.Configuration);
 builder.Services.AddMapAppCors(builder.Configuration);
+builder.Services.AddScoped<MapFeatureService>();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationResponseFactory.Create);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -36,12 +40,15 @@ catch (Exception ex) when (ex is TimeoutException or MongoDB.Driver.MongoExcepti
 
 app.UseCors(CorsExtensions.PolicyName);
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+app.MapControllers();
 
 await app.RunAsync();
 return 0;
