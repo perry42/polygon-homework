@@ -54,6 +54,28 @@ public class HttpInfrastructureTests
             body.GetProperty("errors").GetProperty("[0].vertices")[0].GetString());
     }
 
+    [Fact]
+    public async Task ClientAbort_IsNotAServerErrorAndWritesNoBody()
+    {
+        using var aborted = new CancellationTokenSource();
+        var context = new DefaultHttpContext { RequestAborted = aborted.Token };
+        await aborted.CancelAsync();
+
+        var handled = await new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance)
+            .TryHandleAsync(context, new OperationCanceledException(), CancellationToken.None);
+
+        Assert.True(handled);
+        Assert.Equal(499, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task OperationCanceled_WithoutClientAbort_IsStill500()
+    {
+        var (context, _) = await HandleAsync(new OperationCanceledException());
+
+        Assert.Equal(500, context.Response.StatusCode);
+    }
+
     private static CorsResult Evaluate(string origin)
     {
         var provider = new ServiceCollection().AddLogging().AddMapAppCors().BuildServiceProvider();
