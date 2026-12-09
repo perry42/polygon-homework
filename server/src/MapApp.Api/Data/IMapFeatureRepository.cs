@@ -8,8 +8,15 @@ namespace MapApp.Api.Data;
 /// </summary>
 public interface IMapFeatureRepository
 {
-    /// <summary>Inserts all features in one round trip, assigning their ids.</summary>
+    /// <summary>
+    /// Inserts all features as one all-or-nothing unit. MongoDB has no multi-document guarantee for a
+    /// plain bulk insert, so on failure the ids already assigned are deleted again before the
+    /// exception is rethrown.
+    /// </summary>
     Task InsertManyAsync(IReadOnlyCollection<MapFeature> features, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the features with the given ids; used to undo a creation that could not be completed.</summary>
+    Task DeleteByIdsAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken);
 
     /// <summary>All polygons ordered by creation time, then id.</summary>
     Task<IReadOnlyList<PolygonFeature>> GetPolygonsAsync(CancellationToken cancellationToken);

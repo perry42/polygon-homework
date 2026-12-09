@@ -16,11 +16,13 @@ public sealed class MapFeatureService
 {
     private readonly IMapFeatureRepository _repository;
     private readonly IVersionHolder _versionHolder;
+    private readonly ILogger<MapFeatureService> _logger;
 
-    public MapFeatureService(IMapFeatureRepository repository, IVersionHolder versionHolder)
+    public MapFeatureService(IMapFeatureRepository repository, IVersionHolder versionHolder, ILogger<MapFeatureService> logger)
     {
         _repository = repository;
         _versionHolder = versionHolder;
+        _logger = logger;
     }
 
     /// <summary>The current board version, served from memory (no database access).</summary>
@@ -85,7 +87,7 @@ public sealed class MapFeatureService
             return false;
         }
 
-        await _versionHolder.RotateAsync(cancellationToken);
+        await RotateVersionAsync();
         return true;
     }
 
@@ -94,14 +96,56 @@ public sealed class MapFeatureService
     {
         if (await _repository.DeleteAllPolygonsAsync(cancellationToken) > 0)
         {
-            await _versionHolder.RotateAsync(cancellationToken);
+            await RotateVersionAsync();
         }
     }
 
-    /// <summary>Writes the features first and rotates the version second, so a new version never precedes its data.</summary>
+    /// <summary>
+    /// Writes the features first and rotates the version second, so a new version never precedes its
+    /// data. If the version cannot be bumped even after a retry, the insert is undone: leaving new
+    /// data under the old version would let clients keep a stale ETag and never see the change.
+    /// </summary>
     private async Task<string> PersistAsync(IReadOnlyList<MapFeature> entities, CancellationToken cancellationToken)
     {
         await _repository.InsertManyAsync(entities, cancellationToken);
-        return await _versionHolder.RotateAsync(cancellationToken);
+        try
+        {
+            return await RotateVersionAsync();
+        }
+        catch
+        {
+            await UndoInsertAsync(entities);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Rotates the version once more if the first attempt fails (a transient Mongo error). It uses no
+    /// request cancellation token because the data is already written; abandoning the bump would
+    /// strand clients on a stale ETag.
+    /// </summary>
+    private async Task<string> RotateVersionAsync()
+    {
+        try
+        {
+            return await _versionHolder.RotateAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Version rotation failed; retrying once.");
+            return await _versionHolder.RotateAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task UndoInsertAsync(IReadOnlyList<MapFeature> entities)
+    {
+        try
+        {
+            await _repository.DeleteByIdsAsync(entities.Select(e => e.Id!).ToList(), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not undo an insert after the version rotation failed.");
+        }
     }
 }

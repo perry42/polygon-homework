@@ -295,6 +295,7 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
             problem.GetProperty("errors").TryGetProperty(errorKey, out var messages) && messages.GetArrayLength() > 0,
             $"Expected an error under '{errorKey}' but got: {problem.GetProperty("errors").GetRawText()}");
         Assert.DoesNotContain("MapApp.Api", problem.GetRawText());
+        Assert.False(problem.GetProperty("errors").TryGetProperty("items", out _));
         Assert.Equal((0, 0), await CountsAsync());
         Assert.Equal(before, (await _client.GetAsync("/api/map")).Version());
     }
@@ -311,6 +312,33 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True(problem.GetProperty("errors").TryGetProperty("[1].vertices", out _));
         Assert.Equal((0, 0), await CountsAsync());
+    }
+
+    [Fact]
+    public async Task EmptyBody_Returns400WithRootPathError_AndNoParameterNameKey()
+    {
+        var response = await _client.PostAsync("/api/polygons", Json(string.Empty));
+        var problem = await response.ReadJsonAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["$"], problem.GetProperty("errors").EnumerateObject().Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task BatchWhereMongoRejectsTheSecondItem_Returns400AndLeavesNoPartialData()
+    {
+        var before = (await _client.GetAsync("/api/map")).Version();
+        // Simple in the plane (passes our validator) but self-crossing on the sphere, so only the 2dsphere index rejects it.
+        const string sphericalCrossing = """{ "vertices": [[52, 145], [-47, -150], [-60, -85], [-49, 23], [-56, -93]] }""";
+        const string ok = """{ "vertices": [[0, 0], [0, 1], [1, 1]] }""";
+
+        var (response, problem) = await PostAsync(_client, "/api/polygons", $"[{ok},{sphericalCrossing},{ok}]");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("vertices", out _));
+        Assert.Equal((0, 0), await CountsAsync());
+        Assert.Equal(0, await _factory.RawFeatures.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
+        Assert.Equal(before, (await _client.GetAsync("/api/map")).Version());
     }
 
     [Fact]
