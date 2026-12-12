@@ -147,6 +147,26 @@ describe('Polygon flow', () => {
     expect(panel.getByLabelText('Name (optional)')).toHaveValue('');
   });
 
+  it('sends a single POST when Save is clicked twice in the same tick', async () => {
+    vi.mocked(mapApi.createPolygons).mockResolvedValue({ version: 'v2', items: [savedPolygon] });
+    renderWithProviders(<App />);
+    const panel = within(screen.getByRole('region', { name: 'Polygon' }));
+
+    await startDrawing();
+    clickMap(100, 100);
+    clickMap(200, 100);
+    clickMap(200, 200);
+    clickMap(100, 100);
+    const save = panel.getByRole('button', { name: 'Save' });
+    await waitFor(() => { expect(save).toBeEnabled(); });
+
+    fireEvent.click(save);
+    fireEvent.click(save);
+
+    await screen.findByText('Polygon saved.');
+    expect(mapApi.createPolygons).toHaveBeenCalledOnce();
+  });
+
   it('keeps the draft and shows an error toast when saving fails', async () => {
     vi.mocked(mapApi.createPolygons).mockRejectedValue(
       new ApiError(400, { title: 'Bad', errors: { '[0].vertices': ['Polygon edges must not cross.'] } }),
