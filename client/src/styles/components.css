@@ -128,7 +128,12 @@
   border-color: var(--color-accent);
 }
 
-.field--wide {
+.field--grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.button-row--spaced {
   margin-bottom: var(--space-2);
 }
 

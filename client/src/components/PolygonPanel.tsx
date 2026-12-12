@@ -23,25 +23,27 @@ export function PolygonPanel(props: PolygonPanelProps) {
   const { name, isDrawing, canAdd, canSave, isSaving, canDelete, canDeleteAll } = props;
   return (
     <Panel id="polygon-panel" title="Polygon">
-      <label className="field field--wide">
-        <span className="field__label">Name (optional)</span>
-        <input
-          type="text"
-          className="input"
-          value={name}
-          maxLength={NAME_MAX_LENGTH}
-          onChange={(event) => { props.onNameChange(event.target.value); }}
-        />
-      </label>
-      <div className="button-row">
-        <button type="button" className="btn btn--primary" disabled={!canAdd} onClick={props.onAdd}>
-          Add
-        </button>
+      <div className="button-row button-row--spaced">
+        <label className="field field--grow">
+          <span className="field__label">Name (optional)</span>
+          <input
+            type="text"
+            className="input"
+            value={name}
+            maxLength={NAME_MAX_LENGTH}
+            onChange={(event) => { props.onNameChange(event.target.value); }}
+          />
+        </label>
         <button type="button" className="btn btn--secondary" disabled={!isDrawing} onClick={props.onUndo}>
           Undo
         </button>
         <button type="button" className="btn btn--secondary" disabled={!isDrawing} onClick={props.onCancel}>
           Cancel
+        </button>
+      </div>
+      <div className="button-row">
+        <button type="button" className="btn btn--primary" disabled={!canAdd} onClick={props.onAdd}>
+          Add
         </button>
         <button
           type="button"
