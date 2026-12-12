@@ -72,25 +72,35 @@ export function MapDataPanel({
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => { onSelectRow(row); }}
                 >
-                  <td className="data-row__object">
-                    <button type="button" className="row-select">
-                      {row.name && <span className="row-select__name">{row.name}</span>}
-                      <span className="row-select__type">{row.typeLabel}</span>
-                      {row.isDraft && <span className="row-select__draft">Draft (Unsaved)</span>}
-                    </button>
-                    {row.isDraft && (
-                      <button
-                        type="button"
-                        className="row-discard"
-                        aria-label="Discard draft"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDiscardDraft(row);
-                        }}
-                      >
-                        X
+                  <td className="data-table__object">
+                    <div className="data-row__object">
+                      <button type="button" className="row-select">
+                        {row.name && (
+                          <span className="row-select__name" title={row.name}>
+                            {row.name}
+                          </span>
+                        )}
+                        <span className={`row-select__type${row.name ? '' : ' row-select__type--only'}`}>
+                          {row.typeLabel}
+                        </span>
+                        {row.isDraft && <span className="row-select__draft">Draft (Unsaved)</span>}
                       </button>
-                    )}
+                      {row.isDraft && (
+                        <button
+                          type="button"
+                          className="row-discard"
+                          aria-label="Discard draft"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onDiscardDraft(row);
+                          }}
+                        >
+                          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+                            <path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5" fill="none" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td className="data-table__num">{formatCoordinate(row.lat, TABLE_DECIMALS)}</td>
                   <td className="data-table__num">{formatCoordinate(row.lon, TABLE_DECIMALS)}</td>
