@@ -61,6 +61,11 @@ export function PolygonPanel(props: PolygonPanelProps) {
           Delete All
         </button>
       </div>
+      {isDrawing && (
+        <p className="visually-hidden" role="status">
+          Click the map to add vertices; click the first vertex to close.
+        </p>
+      )}
     </Panel>
   );
 }

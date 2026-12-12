@@ -74,6 +74,11 @@ export function ObjectsPanel(props: ObjectsPanelProps) {
           Delete
         </button>
       </div>
+      {isPlacing && (
+        <p className="visually-hidden" role="status">
+          Click the map to place a {symbol}.
+        </p>
+      )}
       {atLimit && (
         <p className="panel__hint" role="status">
           Limit of {MAX_DRAFT_OBJECTS} unsaved objects reached. Save before adding more.
