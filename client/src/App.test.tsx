@@ -300,7 +300,7 @@ describe('Objects flow', () => {
     expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
   });
 
-  it('keeps modes exclusive between placing objects and drawing a polygon', async () => {
+  it('keeps modes exclusive: polygon Add exits placing, object Add is disabled while drawing', async () => {
     renderWithProviders(<App />);
     const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
 
@@ -308,10 +308,59 @@ describe('Objects flow', () => {
     await userEvent.click(polygon.getByRole('button', { name: 'Add' }));
     expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'false');
     expect(polygon.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toBeDisabled();
+
+    await userEvent.click(polygon.getByRole('button', { name: 'Cancel' }));
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
+  it('exits placing mode on right click when there are no drafts left', async () => {
+    renderWithProviders(<App />);
 
     await startPlacing();
-    expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'true');
-    expect(polygon.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.contextMenu(mapSurface(), { clientX: 100, clientY: 100 });
+
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders a saved object with an unknown symbol type as the fallback marker without crashing', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(
+      mapWith([], [{ ...savedObject, symbolType: 'tank' as ObjectDto['symbolType'] }]),
+    );
+    renderWithProviders(<App />);
+
+    await waitFor(() => { expect(document.querySelector('.object-icon--marker.object-icon--saved')).not.toBeNull(); });
+  });
+
+  it('warns before unload only while unsaved drafts exist', async () => {
+    renderWithProviders(<App />);
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+
+    await startPlacing();
+    clickMap(100, 100);
+    expect(unload()).toBe(true);
+
+    fireEvent.contextMenu(mapSurface(), { clientX: 100, clientY: 100 });
+    expect(unload()).toBe(false);
+  });
+
+  it('keeps the cache and shows an error when the create response is malformed', async () => {
+    vi.mocked(mapApi.createObjects).mockRejectedValue(
+      new ApiError(502, { title: 'Unexpected server response', detail: 'The server returned data in an unexpected format.' }),
+    );
+    renderWithProviders(<App />);
+
+    await startPlacing();
+    clickMap(100, 100);
+    await userEvent.click(objectsPanel().getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('unexpected format');
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
   });
 
   it('disables Delete All polygons while placing objects', async () => {

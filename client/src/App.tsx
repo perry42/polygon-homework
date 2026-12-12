@@ -5,6 +5,7 @@ import { MapDataPanel } from './components/MapDataPanel';
 import { MapPanel } from './components/MapPanel';
 import { ObjectsPanel } from './components/ObjectsPanel';
 import { PolygonPanel } from './components/PolygonPanel';
+import { useUnsavedChangesWarning } from './hooks/useUnsavedChangesWarning';
 import { useEscapeKey } from './hooks/useEscapeKey';
 import { useMapQuery } from './hooks/mapQuery';
 import { useObjectActions } from './hooks/useObjectActions';
@@ -40,6 +41,7 @@ export function App() {
   const canSave = !!draft?.closed && hasDistinctVertices(draft.vertices);
 
   const isPlacing = state.mode === 'addingObject';
+  useUnsavedChangesWarning(state.draftObjects.length > 0 || (draft?.vertices.length ?? 0) > 0);
 
   const cancelDrawing = () => { dispatch({ type: 'cancelDrawing' }); };
   useEscapeKey((isDrawing || isPlacing) && !confirmingDeleteAll, () => {
@@ -90,6 +92,7 @@ export function App() {
           symbol={state.objectSymbol}
           name={state.objectName}
           isPlacing={isPlacing}
+          canTogglePlacing={!isDrawing}
           draftCount={state.draftObjects.length}
           isSaving={objectActions.isSaving}
           canDelete={!!selectedObject && !objectActions.isDeleting}

@@ -42,6 +42,16 @@ async function requestNoContent(path: string, init?: RequestInit): Promise<void>
   await send(path, init);
 }
 
+function requireItems<T extends { items: unknown }>(created: T): T {
+  if (!Array.isArray(created.items)) {
+    throw new ApiError(502, {
+      title: 'Unexpected server response',
+      detail: 'The server returned data in an unexpected format.',
+    });
+  }
+  return created;
+}
+
 function postJson<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, {
     method: 'POST',
@@ -54,8 +64,8 @@ export function getMap(): Promise<MapDto> {
   return request<MapDto>('/api/map');
 }
 
-export function createPolygons(items: CreatePolygonDto[]): Promise<CreatedPolygonsDto> {
-  return postJson<CreatedPolygonsDto>('/api/polygons', items);
+export async function createPolygons(items: CreatePolygonDto[]): Promise<CreatedPolygonsDto> {
+  return requireItems(await postJson<CreatedPolygonsDto>('/api/polygons', items));
 }
 
 export function deletePolygon(id: string): Promise<void> {
@@ -66,8 +76,8 @@ export function deleteAllPolygons(): Promise<void> {
   return requestNoContent('/api/polygons', { method: 'DELETE' });
 }
 
-export function createObjects(items: CreateObjectDto[]): Promise<CreatedObjectsDto> {
-  return postJson<CreatedObjectsDto>('/api/objects', items);
+export async function createObjects(items: CreateObjectDto[]): Promise<CreatedObjectsDto> {
+  return requireItems(await postJson<CreatedObjectsDto>('/api/objects', items));
 }
 
 export function deleteObject(id: string): Promise<void> {

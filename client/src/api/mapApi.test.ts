@@ -135,6 +135,15 @@ describe('mapApi', () => {
     });
   });
 
+  it('rejects a create response whose items are not an array', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { version: 'v9', items: null }));
+
+    const error = await catchError(createObjects([{ symbolType: 'marker', position: [1, 1] }]));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).title).toBe('Unexpected server response');
+  });
+
   it('resolves with undefined on 204 without parsing a body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
