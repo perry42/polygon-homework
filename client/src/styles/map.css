@@ -1,0 +1,99 @@
+.map-panel {
+  position: relative;
+}
+
+.map {
+  flex: 1;
+  min-height: 0;
+  background: var(--color-bg);
+  font-family: var(--font-ui);
+}
+
+.map .leaflet-tile-pane {
+  filter: var(--map-tile-filter);
+}
+
+.cursor-readout {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1000;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-seam);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-overlay);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.cursor-readout__label {
+  color: var(--color-text-muted);
+}
+
+.map .leaflet-bar a,
+.map .leaflet-bar a:hover {
+  border-bottom-color: var(--color-seam);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.map .leaflet-bar a:hover {
+  background: var(--color-surface-raised);
+}
+
+.map .leaflet-bar {
+  border: 1px solid var(--color-seam);
+  box-shadow: none;
+}
+
+.map .leaflet-control-attribution {
+  background: var(--color-surface-overlay);
+  color: var(--color-text-muted);
+}
+
+.map .leaflet-control-attribution a {
+  color: var(--color-accent);
+}
+
+.object-icon {
+  --icon-body: var(--color-accent);
+  background: none;
+  border: none;
+}
+
+.object-icon--draft {
+  --icon-body: var(--color-draft);
+}
+
+.object-icon svg {
+  display: block;
+  overflow: visible;
+}
+
+.object-icon__body {
+  fill: var(--icon-body);
+  stroke: var(--color-icon-outline);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.object-icon__hole {
+  fill: var(--color-bg);
+}
+
+.object-icon__wheel {
+  fill: var(--color-bg);
+  stroke: var(--color-icon-outline);
+  stroke-width: 1.5;
+}
+
+.object-icon__ring {
+  fill: none;
+  stroke: var(--color-draft);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
