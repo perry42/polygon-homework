@@ -34,4 +34,18 @@ describe('createObjectVisual', () => {
     expect(draft.icon.options.className).toContain('object-icon--draft');
     expect(htmlOf(draft)).toContain('object-icon__ring');
   });
+
+  it('draws a halo for the selected state and reuses icons per type and state', () => {
+    const selected = createObjectVisual('marker', 'selected');
+
+    expect(htmlOf(selected)).toContain('object-icon__halo');
+    expect(createObjectVisual('marker', 'selected')).toBe(selected);
+    expect(createObjectVisual('marker', 'saved')).not.toBe(selected);
+  });
+
+  it('falls back to the marker icon for an unknown symbol type instead of throwing', () => {
+    const unknown = createObjectVisual('tank', 'saved');
+
+    expect(unknown).toBe(createObjectVisual('marker', 'saved'));
+  });
 });

@@ -9,6 +9,7 @@ interface MapInteractionControllerProps {
   vertices: LatLonTuple[];
   onAddVertex: (point: LatLonTuple) => void;
   onClosePolygon: () => void;
+  onPlaceObject: (point: LatLonTuple) => void;
   onUndo: () => void;
   onBackgroundClick: () => void;
 }
@@ -18,6 +19,7 @@ export function MapInteractionController({
   vertices,
   onAddVertex,
   onClosePolygon,
+  onPlaceObject,
   onUndo,
   onBackgroundClick,
 }: MapInteractionControllerProps) {
@@ -34,13 +36,15 @@ export function MapInteractionController({
         } else {
           onAddVertex([event.latlng.lat, event.latlng.lng]);
         }
-      } else if (mode === 'idle') {
+      } else if (mode === 'addingObject') {
+        onPlaceObject([event.latlng.lat, event.latlng.lng]);
+      } else {
         onBackgroundClick();
       }
     },
     contextmenu(event) {
       L.DomEvent.preventDefault(event.originalEvent);
-      if (mode === 'drawingPolygon') {
+      if (mode !== 'idle') {
         onUndo();
       }
     },

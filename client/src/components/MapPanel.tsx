@@ -8,13 +8,15 @@ import {
   TILE_ATTRIBUTION,
   TILE_URL,
 } from '../map/mapConfig';
-import type { DraftPolygon, InteractionMode } from '../state/interactionReducer';
-import type { LatLonTuple, PolygonDto } from '../types';
+import type { DraftObject, DraftPolygon, InteractionMode } from '../state/interactionReducer';
+import type { LatLonTuple, ObjectDto, PolygonDto } from '../types';
 import { CursorReadout } from './CursorReadout';
 import { CursorTracker } from './CursorTracker';
+import { DraftObjectsLayer } from './DraftObjectsLayer';
 import { DraftPolygonLayer } from './DraftPolygonLayer';
 import { MapInteractionController } from './MapInteractionController';
 import { MapStatusBanner } from './MapStatusBanner';
+import { SavedObjectsLayer } from './SavedObjectsLayer';
 import { SavedPolygonsLayer } from './SavedPolygonsLayer';
 
 const POLYGON_PANE_Z_INDEX = 410;
@@ -23,15 +25,20 @@ const OBJECT_PANE_Z_INDEX = 450;
 interface MapPanelProps {
   mode: InteractionMode;
   polygons: PolygonDto[];
+  objects: ObjectDto[];
+  draftObjects: DraftObject[];
   draftPolygon: DraftPolygon | null;
   selectedPolygonId: string | null;
+  selectedObjectId: string | null;
   isLoading: boolean;
   loadError: string | null;
   onRetry: () => void;
   onAddVertex: (point: LatLonTuple) => void;
   onClosePolygon: () => void;
+  onPlaceObject: (point: LatLonTuple) => void;
   onUndo: () => void;
   onSelectPolygon: (id: string) => void;
+  onSelectObject: (id: string) => void;
   onClearSelection: () => void;
 }
 
@@ -42,7 +49,7 @@ export function MapPanel(props: MapPanelProps) {
   return (
     <section className="panel map-panel" aria-label="Map">
       <MapContainer
-        className={`map${mode === 'drawingPolygon' ? ' map--drawing' : ''}`}
+        className={`map${mode === 'idle' ? '' : ' map--drawing'}`}
         center={INITIAL_CENTER}
         zoom={INITIAL_ZOOM}
         scrollWheelZoom
@@ -58,13 +65,22 @@ export function MapPanel(props: MapPanelProps) {
           />
           <DraftPolygonLayer draft={draftPolygon} />
         </Pane>
-        <Pane name={OBJECT_PANE} style={{ zIndex: OBJECT_PANE_Z_INDEX }} />
+        <Pane name={OBJECT_PANE} style={{ zIndex: OBJECT_PANE_Z_INDEX }}>
+          <SavedObjectsLayer
+            objects={props.objects}
+            selectedId={props.selectedObjectId}
+            canSelect={mode === 'idle'}
+            onSelect={props.onSelectObject}
+          />
+          <DraftObjectsLayer drafts={props.draftObjects} />
+        </Pane>
         <CursorTracker onChange={setCursor} />
         <MapInteractionController
           mode={mode}
           vertices={draftPolygon?.vertices ?? []}
           onAddVertex={props.onAddVertex}
           onClosePolygon={props.onClosePolygon}
+          onPlaceObject={props.onPlaceObject}
           onUndo={props.onUndo}
           onBackgroundClick={props.onClearSelection}
         />

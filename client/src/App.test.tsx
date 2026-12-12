@@ -5,7 +5,7 @@ import { App } from './App';
 import * as mapApi from './api/mapApi';
 import { ApiError } from './api/ApiError';
 import { renderWithProviders } from './test/renderWithProviders';
-import type { MapDto, PolygonDto } from './types';
+import type { MapDto, ObjectDto, PolygonDto } from './types';
 
 vi.mock('./api/mapApi');
 
@@ -27,8 +27,18 @@ const savedPolygon: PolygonDto = {
   updatedAt: '2026-12-10T09:30:00Z',
 };
 
-function mapWith(polygons: PolygonDto[]): MapDto {
-  return { version: 'v1', polygons, objects: [] };
+const savedObject: ObjectDto = {
+  id: '675800aa11bb22cc33dd44ef',
+  name: null,
+  symbolType: 'jeep',
+  position: [31.77, 35.21],
+  altitude: null,
+  createdAt: '2026-12-10T09:31:00Z',
+  updatedAt: '2026-12-10T09:31:00Z',
+};
+
+function mapWith(polygons: PolygonDto[], objects: ObjectDto[] = []): MapDto {
+  return { version: 'v1', polygons, objects };
 }
 
 function mapSurface(): HTMLElement {
@@ -67,14 +77,6 @@ describe('App shell', () => {
       'Lon',
     ]);
     await waitFor(() => { expect(mapApi.getMap).toHaveBeenCalled(); });
-  });
-
-  it('keeps the Objects controls disabled in this slice', () => {
-    renderWithProviders(<App />);
-    const panel = within(screen.getByRole('region', { name: 'Objects' }));
-
-    expect(panel.getByRole('combobox', { name: 'Symbol' })).toBeDisabled();
-    panel.getAllByRole('button').forEach((button) => { expect(button).toBeDisabled(); });
   });
 
   it('starts the cursor readout at --', () => {
@@ -223,5 +225,172 @@ describe('Polygon flow', () => {
 
     expect(panel.getByRole('button', { name: 'Add' })).toBeEnabled();
     expect(panel.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+});
+
+describe('Objects flow', () => {
+  function objectsPanel() {
+    return within(screen.getByRole('region', { name: 'Objects' }));
+  }
+
+  async function startPlacing() {
+    await userEvent.click(objectsPanel().getByRole('button', { name: 'Add' }));
+  }
+
+  it('places drafts of the selected symbol and saves them in one ordered POST', async () => {
+    vi.mocked(mapApi.createObjects).mockResolvedValue({ version: 'v2', items: [savedObject] });
+    renderWithProviders(<App />);
+    const panel = objectsPanel();
+    const save = panel.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+
+    await userEvent.selectOptions(panel.getByRole('combobox', { name: 'Symbol' }), 'jeep');
+    await startPlacing();
+    expect(panel.getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'true');
+    clickMap(100, 100);
+    clickMap(150, 100);
+    clickMap(200, 100);
+    await userEvent.selectOptions(panel.getByRole('combobox', { name: 'Symbol' }), 'marker');
+    clickMap(250, 100);
+    clickMap(300, 100);
+    expect(document.querySelectorAll('.object-icon--jeep.object-icon--draft')).toHaveLength(3);
+    expect(document.querySelectorAll('.object-icon--marker.object-icon--draft')).toHaveLength(2);
+
+    fireEvent.click(save);
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Object saved.')).toBeInTheDocument();
+    expect(mapApi.createObjects).toHaveBeenCalledOnce();
+    const [payload] = vi.mocked(mapApi.createObjects).mock.calls[0] ?? [];
+    expect(payload?.map((item) => item.symbolType)).toEqual(['jeep', 'jeep', 'jeep', 'marker', 'marker']);
+    expect(payload?.every((item) => item.name === null)).toBe(true);
+    expect(payload?.[0]?.position.every(Number.isFinite)).toBe(true);
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(0);
+    expect(save).toBeDisabled();
+  });
+
+  it('keeps all drafts and shows the message when saving fails', async () => {
+    vi.mocked(mapApi.createObjects).mockRejectedValue(new ApiError(0, { title: 'Network error', detail: 'Cannot reach the server.' }));
+    renderWithProviders(<App />);
+
+    await startPlacing();
+    clickMap(100, 100);
+    clickMap(200, 100);
+    await userEvent.click(objectsPanel().getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server.');
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(2);
+    expect(objectsPanel().getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('removes the last draft on right click and leaves placing mode with Escape, keeping drafts', async () => {
+    renderWithProviders(<App />);
+
+    await startPlacing();
+    clickMap(100, 100);
+    clickMap(200, 100);
+    fireEvent.contextMenu(mapSurface(), { clientX: 200, clientY: 100 });
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'false');
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
+    clickMap(300, 100);
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
+  });
+
+  it('keeps modes exclusive: polygon Add exits placing, object Add is disabled while drawing', async () => {
+    renderWithProviders(<App />);
+    const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
+
+    await startPlacing();
+    await userEvent.click(polygon.getByRole('button', { name: 'Add' }));
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'false');
+    expect(polygon.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toBeDisabled();
+
+    await userEvent.click(polygon.getByRole('button', { name: 'Cancel' }));
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
+  it('exits placing mode on right click when there are no drafts left', async () => {
+    renderWithProviders(<App />);
+
+    await startPlacing();
+    fireEvent.contextMenu(mapSurface(), { clientX: 100, clientY: 100 });
+
+    expect(objectsPanel().getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders a saved object with an unknown symbol type as the fallback marker without crashing', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(
+      mapWith([], [{ ...savedObject, symbolType: 'tank' as ObjectDto['symbolType'] }]),
+    );
+    renderWithProviders(<App />);
+
+    await waitFor(() => { expect(document.querySelector('.object-icon--marker.object-icon--saved')).not.toBeNull(); });
+  });
+
+  it('warns before unload only while unsaved drafts exist', async () => {
+    renderWithProviders(<App />);
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+
+    await startPlacing();
+    clickMap(100, 100);
+    expect(unload()).toBe(true);
+
+    fireEvent.contextMenu(mapSurface(), { clientX: 100, clientY: 100 });
+    expect(unload()).toBe(false);
+  });
+
+  it('keeps the cache and shows an error when the create response is malformed', async () => {
+    vi.mocked(mapApi.createObjects).mockRejectedValue(
+      new ApiError(502, { title: 'Unexpected server response', detail: 'The server returned data in an unexpected format.' }),
+    );
+    renderWithProviders(<App />);
+
+    await startPlacing();
+    clickMap(100, 100);
+    await userEvent.click(objectsPanel().getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('unexpected format');
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
+  });
+
+  it('disables Delete All polygons while placing objects', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([savedPolygon]));
+    renderWithProviders(<App />);
+    const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
+    await waitFor(() => { expect(polygon.getByRole('button', { name: 'Delete All' })).toBeEnabled(); });
+
+    await startPlacing();
+
+    expect(polygon.getByRole('button', { name: 'Delete All' })).toBeDisabled();
+  });
+
+  it('enables Delete only for a selected saved object and deletes it by id', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([], [savedObject]));
+    vi.mocked(mapApi.deleteObject).mockResolvedValue(undefined);
+    renderWithProviders(<App />);
+    const panel = objectsPanel();
+    expect(panel.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await waitFor(() => { expect(document.querySelector('.object-icon--saved')).not.toBeNull(); });
+
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([]));
+    fireEvent.click(document.querySelector('.object-icon--saved') as Element);
+    await waitFor(() => { expect(panel.getByRole('button', { name: 'Delete' })).toBeEnabled(); });
+    expect(within(screen.getByRole('region', { name: 'Polygon' })).getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+    await userEvent.click(panel.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => { expect(mapApi.deleteObject).toHaveBeenCalledOnce(); });
+    expect(vi.mocked(mapApi.deleteObject).mock.calls[0]?.[0]).toBe(savedObject.id);
+    expect(await screen.findByText('Object deleted.')).toBeInTheDocument();
   });
 });
