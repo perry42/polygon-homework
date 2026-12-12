@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { createObjectVisual, OBJECT_Z_INDEX_OFFSET, type ObjectVisual } from './objectIconFactory';
+
+function htmlOf(visual: ObjectVisual): string {
+  const { html } = visual.icon.options;
+  if (typeof html !== 'string') {
+    throw new Error('Expected string icon html');
+  }
+  return html;
+}
+
+describe('createObjectVisual', () => {
+  it('returns distinct icons for marker and jeep', () => {
+    const marker = createObjectVisual('marker');
+    const jeep = createObjectVisual('jeep');
+
+    expect(marker.icon).not.toBe(jeep.icon);
+    expect(htmlOf(marker)).not.toEqual(htmlOf(jeep));
+    expect(marker.icon.options.className).toContain('object-icon--marker');
+    expect(jeep.icon.options.className).toContain('object-icon--jeep');
+  });
+
+  it('lifts objects above polygons', () => {
+    expect(createObjectVisual('marker').zIndexOffset).toBe(OBJECT_Z_INDEX_OFFSET);
+    expect(createObjectVisual('jeep').zIndexOffset).toBeGreaterThan(0);
+  });
+
+  it('marks drafts with a dashed ring and a draft class, saved icons without', () => {
+    const saved = createObjectVisual('jeep', 'saved');
+    const draft = createObjectVisual('jeep', 'draft');
+
+    expect(saved.icon.options.className).toContain('object-icon--saved');
+    expect(htmlOf(saved)).not.toContain('object-icon__ring');
+    expect(draft.icon.options.className).toContain('object-icon--draft');
+    expect(htmlOf(draft)).toContain('object-icon__ring');
+  });
+});
