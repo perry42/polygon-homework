@@ -44,10 +44,7 @@ async function requestNoContent(path: string, init?: RequestInit): Promise<void>
 
 function requireItems<T extends { items: unknown }>(created: T): T {
   if (!Array.isArray(created.items)) {
-    throw new ApiError(502, {
-      title: 'Unexpected server response',
-      detail: 'The server returned data in an unexpected format.',
-    });
+    throw unexpectedResponse();
   }
   return created;
 }
@@ -60,8 +57,19 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
-export function getMap(): Promise<MapDto> {
-  return request<MapDto>('/api/map');
+function unexpectedResponse(): ApiError {
+  return new ApiError(502, {
+    title: 'Unexpected server response',
+    detail: 'The server returned data in an unexpected format.',
+  });
+}
+
+export async function getMap(): Promise<MapDto> {
+  const map = await request<MapDto>('/api/map');
+  if (typeof map.version !== 'string' || !Array.isArray(map.polygons) || !Array.isArray(map.objects)) {
+    throw unexpectedResponse();
+  }
+  return map;
 }
 
 export async function createPolygons(items: CreatePolygonDto[]): Promise<CreatedPolygonsDto> {

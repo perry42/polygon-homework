@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftObject } from '../state/interactionReducer';
 import type { ObjectDto, PolygonDto } from '../types';
-import { buildTableRows } from './tableRows';
+import { buildTableRows, isFocusable } from './tableRows';
 
 const polygon: PolygonDto = {
   id: 'p1',
@@ -82,5 +82,30 @@ describe('buildTableRows', () => {
     });
 
     expect(row?.typeLabel).toBe('Marker');
+  });
+
+  it('does not throw for features with missing coordinates and marks them as not focusable', () => {
+    const broken = { ...polygon, centroid: undefined, bbox: undefined } as unknown as PolygonDto;
+    const brokenObject = { ...object, position: undefined } as unknown as ObjectDto;
+
+    const rows = buildTableRows({
+      polygons: [broken],
+      objects: [brokenObject],
+      draftPolygon: null,
+      draftPolygonName: '',
+      draftObjects: [],
+    });
+
+    expect(rows.map((row) => [Number.isNaN(row.lat), Number.isNaN(row.lon)])).toEqual([[true, true], [true, true]]);
+    expect(rows.every((row) => !isFocusable(row.focus))).toBe(true);
+  });
+});
+
+describe('isFocusable', () => {
+  it('accepts finite points and bounds only', () => {
+    expect(isFocusable({ kind: 'point', position: [1, 2] })).toBe(true);
+    expect(isFocusable({ kind: 'point', position: [Number.NaN, 2] })).toBe(false);
+    expect(isFocusable({ kind: 'bounds', bounds: [[0, 0], [1, 1]] })).toBe(true);
+    expect(isFocusable({ kind: 'bounds', bounds: [[0, 0], [1, Number.POSITIVE_INFINITY]] })).toBe(false);
   });
 });

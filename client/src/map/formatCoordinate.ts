@@ -1,3 +1,5 @@
+const MISSING = '-';
+
 export function formatCoordinate(value: number, decimals: number): string {
-  return value.toFixed(decimals);
+  return Number.isFinite(value) ? value.toFixed(decimals) : MISSING;
 }

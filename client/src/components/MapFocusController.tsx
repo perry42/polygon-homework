@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
-import type { FocusTarget } from '../map/tableRows';
+import { isFocusable, type FocusTarget } from '../map/tableRows';
 
 export interface FocusRequest {
   target: FocusTarget;
@@ -14,7 +14,7 @@ export function MapFocusController({ request }: { request: FocusRequest | null }
   const map = useMap();
 
   useEffect(() => {
-    if (!request) {
+    if (!request || !isFocusable(request.target)) {
       return;
     }
     const { target } = request;

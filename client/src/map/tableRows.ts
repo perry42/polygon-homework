@@ -29,6 +29,22 @@ function objectLabel(symbolType: string): TypeLabel {
   return (isSymbolType(symbolType) ? symbolType : FALLBACK_SYMBOL) === 'jeep' ? 'Jeep' : 'Marker';
 }
 
+function coordinateAt(tuple: readonly number[] | undefined, index: number): number {
+  return tuple?.[index] ?? Number.NaN;
+}
+
+export function isFocusable(target: FocusTarget): boolean {
+  if (target.kind === 'point') {
+    return isFinitePair(target.position);
+  }
+  const bounds: unknown = target.bounds;
+  return Array.isArray(bounds) && bounds.length === 2 && bounds.every(isFinitePair);
+}
+
+function isFinitePair(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 2 && value.every((n) => Number.isFinite(n));
+}
+
 function objectRow(
   feature: SelectedFeature,
   isDraft: boolean,
@@ -40,8 +56,8 @@ function objectRow(
     isDraft,
     name: object.name,
     typeLabel: objectLabel(object.symbolType),
-    lat: object.position[0],
-    lon: object.position[1],
+    lat: coordinateAt(object.position, 0),
+    lon: coordinateAt(object.position, 1),
     focus: { kind: 'point', position: object.position },
   };
 }
@@ -54,8 +70,8 @@ function savedPolygonRow(polygon: PolygonDto): TableRow {
     isDraft: false,
     name: polygon.name,
     typeLabel: 'Polygon',
-    lat: polygon.centroid[0],
-    lon: polygon.centroid[1],
+    lat: coordinateAt(polygon.centroid, 0),
+    lon: coordinateAt(polygon.centroid, 1),
     focus: { kind: 'bounds', bounds: polygon.bbox },
   };
 }
