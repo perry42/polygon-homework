@@ -8,6 +8,7 @@ function renderPanel(overrides: Partial<Parameters<typeof ObjectsPanel>[0]> = {}
     symbol: 'marker' as const,
     name: '',
     isPlacing: false,
+    canTogglePlacing: true,
     draftCount: 0,
     isSaving: false,
     canDelete: false,
@@ -68,5 +69,13 @@ describe('ObjectsPanel', () => {
     renderPanel();
 
     expect(screen.getByLabelText('Name (optional)')).toHaveAttribute('maxlength', '100');
+  });
+
+  it('disables Add with an explanation while a polygon is being drawn', () => {
+    renderPanel({ canTogglePlacing: false });
+
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('title', 'Finish or cancel the polygon first');
   });
 });

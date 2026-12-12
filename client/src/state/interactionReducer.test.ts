@@ -129,7 +129,10 @@ describe('interactionReducer', () => {
 
       expect(state.draftObjects.map((draft) => draft.id)).toEqual(['d1']);
       expect(state.mode).toBe('addingObject');
-      expect(run([{ type: 'undo' }], placing())).toEqual(placing());
+    });
+
+    it('undo with no drafts exits placing mode', () => {
+      expect(run([{ type: 'undo' }], placing()).mode).toBe('idle');
     });
 
     it('caps drafts at 100', () => {
@@ -155,11 +158,10 @@ describe('interactionReducer', () => {
       expect(state.draftObjects).toHaveLength(1);
     });
 
-    it('starting placing discards an open polygon drawing', () => {
-      const state = run([{ type: 'toggleObjectMode' }], drawing(2));
+    it('ignores placing mode while a polygon is being drawn', () => {
+      const before = drawing(2);
 
-      expect(state.mode).toBe('addingObject');
-      expect(state.draftPolygon).toBeNull();
+      expect(run([{ type: 'toggleObjectMode' }], before)).toBe(before);
     });
 
     it('does not select while placing and clears selection when entering placing', () => {

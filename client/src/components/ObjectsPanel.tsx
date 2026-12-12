@@ -6,6 +6,7 @@ interface ObjectsPanelProps {
   symbol: SymbolType;
   name: string;
   isPlacing: boolean;
+  canTogglePlacing: boolean;
   draftCount: number;
   isSaving: boolean;
   canDelete: boolean;
@@ -21,7 +22,7 @@ function toSymbolType(value: string): SymbolType {
 }
 
 export function ObjectsPanel(props: ObjectsPanelProps) {
-  const { symbol, name, isPlacing, draftCount, isSaving, canDelete } = props;
+  const { symbol, name, isPlacing, canTogglePlacing, draftCount, isSaving, canDelete } = props;
   const atLimit = draftCount >= MAX_DRAFT_OBJECTS;
   return (
     <Panel id="objects-panel" title="Objects">
@@ -53,6 +54,8 @@ export function ObjectsPanel(props: ObjectsPanelProps) {
           type="button"
           className="btn btn--primary"
           aria-pressed={isPlacing}
+          disabled={!canTogglePlacing}
+          title={canTogglePlacing ? undefined : 'Finish or cancel the polygon first'}
           onClick={props.onTogglePlacing}
         >
           Add

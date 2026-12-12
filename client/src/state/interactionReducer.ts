@@ -100,7 +100,7 @@ export function interactionReducer(
     case 'undo':
       if (state.mode === 'addingObject') {
         return state.draftObjects.length === 0
-          ? state
+          ? { ...state, mode: 'idle' }
           : { ...state, draftObjects: state.draftObjects.slice(0, -1) };
       }
       if (state.mode !== 'drawingPolygon' || !state.draftPolygon) {
@@ -126,8 +126,10 @@ export function interactionReducer(
       if (state.mode === 'addingObject') {
         return { ...state, mode: 'idle' };
       }
-      const base = state.mode === 'drawingPolygon' ? discardPolygonDraft(state) : state;
-      return { ...base, mode: 'addingObject', selectedFeature: null };
+      if (state.mode === 'drawingPolygon') {
+        return state;
+      }
+      return { ...state, mode: 'addingObject', selectedFeature: null };
     }
     case 'placeObject': {
       if (state.mode !== 'addingObject' || state.draftObjects.length >= MAX_DRAFT_OBJECTS) {
