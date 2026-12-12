@@ -122,3 +122,10 @@
 .map-banner--error {
   border-color: var(--color-danger);
 }
+
+.object-icon__halo {
+  fill: none;
+  stroke: var(--color-selected);
+  stroke-opacity: 0.35;
+  stroke-width: 4;
+}
