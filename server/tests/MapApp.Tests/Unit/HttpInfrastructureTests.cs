@@ -4,6 +4,7 @@ using MapApp.Api.Validation;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MapApp.Tests.Unit;
@@ -100,4 +101,40 @@ public class HttpInfrastructureTests
     [Fact]
     public void OtherOrigin_GetsNoCorsHeaders() =>
         Assert.False(Evaluate("http://localhost:9999").IsOriginAllowed);
+
+    [Fact]
+    public async Task ValidationFailure_IsLoggedAsInformationWithoutAStackTrace()
+    {
+        var logs = new CapturingLoggerProvider();
+        var errors = new Dictionary<string, string[]> { ["[0].vertices"] = ["bad"] };
+
+        await HandleWithLogsAsync(new RequestValidationException(errors), logs);
+
+        var entry = Assert.Single(logs.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Null(entry.Exception);
+    }
+
+    [Fact]
+    public async Task UnexpectedException_IsStillLoggedAsErrorWithTheException()
+    {
+        var logs = new CapturingLoggerProvider();
+        var failure = new InvalidOperationException("boom");
+
+        await HandleWithLogsAsync(failure, logs);
+
+        var entry = Assert.Single(logs.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(failure, entry.Exception);
+    }
+
+    private static async Task HandleWithLogsAsync(Exception exception, CapturingLoggerProvider logs)
+    {
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().BuildServiceProvider() };
+        context.Response.Body = new MemoryStream();
+
+        await new GlobalExceptionHandler(factory.CreateLogger<GlobalExceptionHandler>())
+            .TryHandleAsync(context, exception, CancellationToken.None);
+    }
 }

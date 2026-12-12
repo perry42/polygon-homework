@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -29,6 +30,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public string DatabaseName { get; }
 
+    public CapturingLoggerProvider Logs { get; } = new();
+
     public static string ConnectionString =>
         Environment.GetEnvironmentVariable(ConnectionStringVariable) ?? "mongodb://localhost:27017";
 
@@ -48,6 +51,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("MongoDb:ConnectionString", ConnectionString);
         builder.UseSetting("MongoDb:Database", DatabaseName);
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IMongoClient>(provider =>

@@ -315,6 +315,17 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidationFailure_ProducesNoErrorLevelLogOrStackTrace()
+    {
+        var (response, _) = await PostAsync(_client, "/api/polygons", """[{ "vertices": [[0, 0], [2, 2], [2, 0], [0, 2]] }]""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain(_factory.Logs.Entries, e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.DoesNotContain(_factory.Logs.Entries, e => e.Category.Contains("ExceptionHandlerMiddleware") && e.Level > Microsoft.Extensions.Logging.LogLevel.None);
+        Assert.DoesNotContain(_factory.Logs.Entries, e => e.Exception is not null);
+    }
+
+    [Fact]
     public async Task EmptyBody_Returns400WithRootPathError_AndNoParameterNameKey()
     {
         var response = await _client.PostAsync("/api/polygons", Json(string.Empty));
