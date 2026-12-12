@@ -31,6 +31,8 @@ interface MapPanelProps {
   draftPolygon: DraftPolygon | null;
   selectedPolygonId: string | null;
   selectedObjectId: string | null;
+  selectedDraftObjectId: string | null;
+  isDraftPolygonSelected: boolean;
   focusRequest: FocusRequest | null;
   isLoading: boolean;
   loadError: string | null;
@@ -67,7 +69,7 @@ export function MapPanel(props: MapPanelProps) {
             canSelect={mode === 'idle'}
             onSelect={props.onSelectPolygon}
           />
-          <DraftPolygonLayer draft={draftPolygon} />
+          <DraftPolygonLayer draft={draftPolygon} selected={props.isDraftPolygonSelected} />
         </Pane>
         <Pane name={OBJECT_PANE} style={{ zIndex: OBJECT_PANE_Z_INDEX }}>
           <SavedObjectsLayer
@@ -76,7 +78,7 @@ export function MapPanel(props: MapPanelProps) {
             canSelect={mode === 'idle'}
             onSelect={props.onSelectObject}
           />
-          <DraftObjectsLayer drafts={props.draftObjects} />
+          <DraftObjectsLayer drafts={props.draftObjects} selectedId={props.selectedDraftObjectId} />
         </Pane>
         <CursorTracker onChange={setCursor} />
         <MapFocusController request={props.focusRequest} />

@@ -5,13 +5,17 @@ import type { DraftObject } from '../state/interactionReducer';
 
 interface DraftObjectsLayerProps {
   drafts: DraftObject[];
+  selectedId: string | null;
 }
 
-export function DraftObjectsLayer({ drafts }: DraftObjectsLayerProps) {
+export function DraftObjectsLayer({ drafts, selectedId }: DraftObjectsLayerProps) {
   return (
     <>
       {drafts.map((draft) => {
-        const { icon, zIndexOffset } = createObjectVisual(draft.symbolType, 'draft');
+        const { icon, zIndexOffset } = createObjectVisual(
+          draft.symbolType,
+          draft.id === selectedId ? 'draftSelected' : 'draft',
+        );
         return (
           <Marker
             key={draft.id}

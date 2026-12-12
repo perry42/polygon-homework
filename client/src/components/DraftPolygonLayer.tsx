@@ -3,6 +3,7 @@ import { CircleMarker, Polygon, Polyline } from 'react-leaflet';
 import {
   draftFirstVertexStyle,
   draftPolygonStyle,
+  selectedRingStyle,
   draftVertexStyle,
   FIRST_VERTEX_RADIUS_PX,
   VERTEX_RADIUS_PX,
@@ -11,11 +12,12 @@ import type { DraftPolygon } from '../state/interactionReducer';
 
 interface DraftPolygonLayerProps {
   draft: DraftPolygon | null;
+  selected: boolean;
 }
 
-export function DraftPolygonLayer({ draft }: DraftPolygonLayerProps) {
+export function DraftPolygonLayer({ draft, selected }: DraftPolygonLayerProps) {
   const styles = useMemo(
-    () => ({ shape: draftPolygonStyle(), vertex: draftVertexStyle(), firstVertex: draftFirstVertexStyle() }),
+    () => ({ shape: draftPolygonStyle(), vertex: draftVertexStyle(), firstVertex: draftFirstVertexStyle(), ring: selectedRingStyle() }),
     [],
   );
 
@@ -26,6 +28,7 @@ export function DraftPolygonLayer({ draft }: DraftPolygonLayerProps) {
 
   return (
     <>
+      {closed && selected && <Polygon positions={vertices} pathOptions={styles.ring} interactive={false} />}
       {closed && <Polygon positions={vertices} pathOptions={styles.shape} interactive={false} />}
       {!closed && vertices.length >= 2 && (
         <Polyline positions={vertices} pathOptions={styles.shape} interactive={false} />

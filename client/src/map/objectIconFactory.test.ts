@@ -48,4 +48,15 @@ describe('createObjectVisual', () => {
 
     expect(unknown).toBe(createObjectVisual('marker', 'saved'));
   });
+
+  it('keeps the dashed draft ring and adds a halo for a selected draft', () => {
+    const visual = createObjectVisual('jeep', 'draftSelected');
+    const html = htmlOf(visual);
+
+    expect(visual.icon.options.className).toContain('object-icon--draft');
+    expect(visual.icon.options.className).toContain('object-icon--selected');
+    expect(html).toContain('object-icon__ring');
+    expect(html).toContain('object-icon__halo');
+    expect(createObjectVisual('jeep', 'draft')).not.toBe(visual);
+  });
 });
