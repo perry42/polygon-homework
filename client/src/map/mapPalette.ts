@@ -33,3 +33,7 @@ export function draftVertexStyle(): PathOptions {
   const draft = readToken('--color-draft');
   return { color: readToken('--color-bg'), weight: 1.5, fillColor: draft, fillOpacity: 1 };
 }
+
+export function draftFirstVertexStyle(): PathOptions {
+  return { ...draftVertexStyle(), className: 'draft-vertex--first' };
+}

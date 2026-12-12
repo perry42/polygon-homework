@@ -18,11 +18,13 @@
   top: var(--space-2);
   right: var(--space-2);
   z-index: 1000;
+  min-width: var(--readout-min-width);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-seam);
   border-radius: var(--radius-sm);
   background: var(--color-surface-overlay);
   color: var(--color-text);
+  text-align: right;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -91,6 +93,10 @@
   stroke-width: 1.5;
 }
 
+.object-icon__hub {
+  fill: var(--color-icon-outline);
+}
+
 .object-icon__ring {
   fill: none;
   stroke: var(--color-draft);
@@ -128,4 +134,19 @@
   stroke: var(--color-selected);
   stroke-opacity: 0.35;
   stroke-width: 4;
+}
+
+.map .draft-vertex--first {
+  stroke-opacity: 1;
+  transition: stroke-width var(--duration-fast) ease-out;
+}
+
+.map--drawing .draft-vertex--first.leaflet-interactive {
+  cursor: pointer;
+}
+
+.map .draft-vertex--first:hover {
+  stroke: var(--color-draft);
+  stroke-opacity: 0.45;
+  stroke-width: 8;
 }

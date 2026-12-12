@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { CircleMarker, Polygon, Polyline } from 'react-leaflet';
 import {
+  draftFirstVertexStyle,
   draftPolygonStyle,
   draftVertexStyle,
   FIRST_VERTEX_RADIUS_PX,
@@ -13,7 +14,10 @@ interface DraftPolygonLayerProps {
 }
 
 export function DraftPolygonLayer({ draft }: DraftPolygonLayerProps) {
-  const styles = useMemo(() => ({ shape: draftPolygonStyle(), vertex: draftVertexStyle() }), []);
+  const styles = useMemo(
+    () => ({ shape: draftPolygonStyle(), vertex: draftVertexStyle(), firstVertex: draftFirstVertexStyle() }),
+    [],
+  );
 
   if (!draft) {
     return null;
@@ -31,8 +35,8 @@ export function DraftPolygonLayer({ draft }: DraftPolygonLayerProps) {
           key={`${index}-${vertex[0]}-${vertex[1]}`}
           center={vertex}
           radius={index === 0 ? FIRST_VERTEX_RADIUS_PX : VERTEX_RADIUS_PX}
-          pathOptions={styles.vertex}
-          interactive={false}
+          pathOptions={index === 0 ? styles.firstVertex : styles.vertex}
+          interactive={index === 0 && !closed}
         />
       ))}
     </>
