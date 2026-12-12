@@ -93,4 +93,80 @@ describe('interactionReducer', () => {
     expect(state.mode).toBe('drawingPolygon');
     expect(state.selectedFeature).toBeNull();
   });
+
+  describe('objects', () => {
+    const place = (n: number): InteractionAction => ({ type: 'placeObject', id: `d${n}`, position: [n, n] });
+    const placing = (count = 0) =>
+      run([{ type: 'toggleObjectMode' }, ...Array.from({ length: count }, (_, i) => place(i + 1))]);
+
+    it('toggles placing mode on and off', () => {
+      expect(placing().mode).toBe('addingObject');
+      expect(run([{ type: 'toggleObjectMode' }], placing()).mode).toBe('idle');
+    });
+
+    it('places drafts with the symbol selected at that moment and a trimmed name', () => {
+      const state = run([
+        { type: 'setObjectSymbol', symbol: 'jeep' },
+        { type: 'setObjectName', name: '  Alpha ' },
+        place(1),
+        { type: 'setObjectSymbol', symbol: 'marker' },
+        { type: 'setObjectName', name: '   ' },
+        place(2),
+      ], placing());
+
+      expect(state.draftObjects.map(({ symbolType, name }) => [symbolType, name])).toEqual([
+        ['jeep', 'Alpha'],
+        ['marker', null],
+      ]);
+    });
+
+    it('ignores placement outside placing mode', () => {
+      expect(run([place(1)]).draftObjects).toEqual([]);
+    });
+
+    it('undo removes the last draft object and stays in placing mode', () => {
+      const state = run([{ type: 'undo' }], placing(2));
+
+      expect(state.draftObjects.map((draft) => draft.id)).toEqual(['d1']);
+      expect(state.mode).toBe('addingObject');
+      expect(run([{ type: 'undo' }], placing())).toEqual(placing());
+    });
+
+    it('caps drafts at 100', () => {
+      const state = placing(101);
+
+      expect(state.draftObjects).toHaveLength(100);
+    });
+
+    it('exit keeps drafts; clearDraftObjects empties them and the name', () => {
+      const exited = run([{ type: 'exitObjectMode' }], placing(2));
+      expect(exited.mode).toBe('idle');
+      expect(exited.draftObjects).toHaveLength(2);
+
+      const cleared = run([{ type: 'setObjectName', name: 'x' }, { type: 'clearDraftObjects' }], exited);
+      expect(cleared.draftObjects).toEqual([]);
+      expect(cleared.objectName).toBe('');
+    });
+
+    it('starting a polygon exits placing mode and keeps object drafts', () => {
+      const state = run([{ type: 'startPolygon' }], placing(1));
+
+      expect(state.mode).toBe('drawingPolygon');
+      expect(state.draftObjects).toHaveLength(1);
+    });
+
+    it('starting placing discards an open polygon drawing', () => {
+      const state = run([{ type: 'toggleObjectMode' }], drawing(2));
+
+      expect(state.mode).toBe('addingObject');
+      expect(state.draftPolygon).toBeNull();
+    });
+
+    it('does not select while placing and clears selection when entering placing', () => {
+      const feature = { type: 'object', id: 'o1' } as const;
+      expect(run([{ type: 'select', feature }], placing()).selectedFeature).toBeNull();
+      const selected = run([{ type: 'select', feature }]);
+      expect(run([{ type: 'toggleObjectMode' }], selected).selectedFeature).toBeNull();
+    });
+  });
 });

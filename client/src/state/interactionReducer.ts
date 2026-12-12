@@ -1,3 +1,4 @@
+import { MAX_DRAFT_OBJECTS } from '../config/limits';
 import { MIN_POLYGON_VERTICES } from '../map/polygonGeometry';
 import type { LatLonTuple, SymbolType } from '../types';
 
@@ -11,6 +12,7 @@ export interface DraftPolygon {
 export interface DraftObject {
   id: string;
   symbolType: SymbolType;
+  name: string | null;
   position: LatLonTuple;
 }
 
@@ -24,6 +26,8 @@ export interface InteractionState {
   draftPolygon: DraftPolygon | null;
   draftName: string;
   draftObjects: DraftObject[];
+  objectSymbol: SymbolType;
+  objectName: string;
   selectedFeature: SelectedFeature | null;
 }
 
@@ -35,6 +39,12 @@ export type InteractionAction =
   | { type: 'cancelDrawing' }
   | { type: 'clearDraftPolygon' }
   | { type: 'setDraftName'; name: string }
+  | { type: 'toggleObjectMode' }
+  | { type: 'placeObject'; id: string; position: LatLonTuple }
+  | { type: 'exitObjectMode' }
+  | { type: 'clearDraftObjects' }
+  | { type: 'setObjectSymbol'; symbol: SymbolType }
+  | { type: 'setObjectName'; name: string }
   | { type: 'select'; feature: SelectedFeature }
   | { type: 'deselect' };
 
@@ -43,6 +53,8 @@ export const initialInteractionState: InteractionState = {
   draftPolygon: null,
   draftName: '',
   draftObjects: [],
+  objectSymbol: 'marker',
+  objectName: '',
   selectedFeature: null,
 };
 
@@ -56,7 +68,7 @@ export function interactionReducer(
 ): InteractionState {
   switch (action.type) {
     case 'startPolygon':
-      if (state.mode !== 'idle' || state.draftPolygon) {
+      if (state.mode === 'drawingPolygon' || state.draftPolygon) {
         return state;
       }
       return {
@@ -86,6 +98,11 @@ export function interactionReducer(
       }
       return { ...state, mode: 'idle', draftPolygon: { ...state.draftPolygon, closed: true } };
     case 'undo':
+      if (state.mode === 'addingObject') {
+        return state.draftObjects.length === 0
+          ? state
+          : { ...state, draftObjects: state.draftObjects.slice(0, -1) };
+      }
       if (state.mode !== 'drawingPolygon' || !state.draftPolygon) {
         return state;
       }
@@ -105,6 +122,34 @@ export function interactionReducer(
       return discardPolygonDraft(state);
     case 'setDraftName':
       return { ...state, draftName: action.name };
+    case 'toggleObjectMode': {
+      if (state.mode === 'addingObject') {
+        return { ...state, mode: 'idle' };
+      }
+      const base = state.mode === 'drawingPolygon' ? discardPolygonDraft(state) : state;
+      return { ...base, mode: 'addingObject', selectedFeature: null };
+    }
+    case 'placeObject': {
+      if (state.mode !== 'addingObject' || state.draftObjects.length >= MAX_DRAFT_OBJECTS) {
+        return state;
+      }
+      const name = state.objectName.trim();
+      const draft: DraftObject = {
+        id: action.id,
+        symbolType: state.objectSymbol,
+        name: name === '' ? null : name,
+        position: action.position,
+      };
+      return { ...state, draftObjects: [...state.draftObjects, draft] };
+    }
+    case 'exitObjectMode':
+      return state.mode === 'addingObject' ? { ...state, mode: 'idle' } : state;
+    case 'clearDraftObjects':
+      return { ...state, draftObjects: [], objectName: '' };
+    case 'setObjectSymbol':
+      return { ...state, objectSymbol: action.symbol };
+    case 'setObjectName':
+      return { ...state, objectName: action.name };
     case 'select':
       return state.mode === 'idle' ? { ...state, selectedFeature: action.feature } : state;
     case 'deselect':

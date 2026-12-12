@@ -1,22 +1,12 @@
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, type Dispatch } from 'react';
 import { NAME_MAX_LENGTH } from '../config/limits';
 import { describeError } from '../api/describeError';
 import { createPolygons, deleteAllPolygons, deletePolygon } from '../api/mapApi';
 import type { InteractionAction, InteractionState } from '../state/interactionReducer';
 import { useToast } from '../toast/toastContext';
-import type { MapDto, PolygonDto } from '../types';
+import { updateMapCache } from './mapCache';
 import { MAP_QUERY_KEY } from './mapQuery';
-
-function updatePolygons(
-  queryClient: QueryClient,
-  update: (polygons: PolygonDto[]) => PolygonDto[],
-  version?: string,
-): void {
-  queryClient.setQueryData<MapDto>(MAP_QUERY_KEY, (current) =>
-    current && { ...current, version: version ?? current.version, polygons: update(current.polygons) },
-  );
-}
 
 interface UsePolygonActionsArgs {
   state: InteractionState;
@@ -35,7 +25,10 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
   const saveMutation = useMutation({
     mutationFn: createPolygons,
     onSuccess: (created) => {
-      updatePolygons(queryClient, (polygons) => [...polygons, ...created.items], created.version);
+      updateMapCache(queryClient, (map) => ({
+        version: created.version,
+        polygons: [...map.polygons, ...created.items],
+      }));
     },
     onSettled: resync,
   });
@@ -43,7 +36,9 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
   const deleteMutation = useMutation({
     mutationFn: deletePolygon,
     onSuccess: (_, id) => {
-      updatePolygons(queryClient, (polygons) => polygons.filter((polygon) => polygon.id !== id));
+      updateMapCache(queryClient, (map) => ({
+        polygons: map.polygons.filter((polygon) => polygon.id !== id),
+      }));
     },
     onSettled: resync,
   });
@@ -51,7 +46,7 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
   const deleteAllMutation = useMutation({
     mutationFn: deleteAllPolygons,
     onSuccess: () => {
-      updatePolygons(queryClient, () => []);
+      updateMapCache(queryClient, () => ({ polygons: [] }));
     },
     onSettled: resync,
   });
