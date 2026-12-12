@@ -529,4 +529,37 @@ describe('Map Data table and sync', () => {
       expect(screen.queryByText('Sync problem')).not.toBeInTheDocument();
     });
   });
+
+  it('highlights a selected draft object on the map while keeping the draft ring', async () => {
+    renderWithProviders(<App />);
+    const objects = within(screen.getByRole('region', { name: 'Objects' }));
+    await userEvent.click(objects.getByRole('button', { name: 'Add' }));
+    clickMap(100, 100);
+    await userEvent.click(objects.getByRole('button', { name: 'Add' }));
+    const row = within(screen.getByRole('region', { name: 'Map Data' })).getAllByRole('row')[1] as HTMLElement;
+
+    expect(document.querySelector('.object-icon--selected')).toBeNull();
+    await userEvent.click(row);
+
+    const icon = document.querySelector('.object-icon--draft.object-icon--selected');
+    expect(icon).not.toBeNull();
+    expect(icon?.querySelector('.object-icon__ring')).not.toBeNull();
+    expect(icon?.querySelector('.object-icon__halo')).not.toBeNull();
+  });
+
+  it('adds a selection ring to a selected closed draft polygon', async () => {
+    renderWithProviders(<App />);
+    const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
+    await userEvent.click(polygon.getByRole('button', { name: 'Add' }));
+    clickMap(100, 100);
+    clickMap(200, 100);
+    clickMap(200, 200);
+    clickMap(100, 100);
+    const paths = () => document.querySelectorAll('.leaflet-pane path').length;
+    const before = paths();
+
+    await userEvent.click(within(screen.getByRole('region', { name: 'Map Data' })).getAllByRole('row')[1] as HTMLElement);
+
+    expect(paths()).toBe(before + 1);
+  });
 });

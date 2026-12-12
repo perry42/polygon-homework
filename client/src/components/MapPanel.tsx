@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MapContainer, Pane, TileLayer } from 'react-leaflet';
+import { AttributionControl, MapContainer, Pane, TileLayer } from 'react-leaflet';
 import {
   INITIAL_CENTER,
   INITIAL_ZOOM,
@@ -31,6 +31,8 @@ interface MapPanelProps {
   draftPolygon: DraftPolygon | null;
   selectedPolygonId: string | null;
   selectedObjectId: string | null;
+  selectedDraftObjectId: string | null;
+  isDraftPolygonSelected: boolean;
   focusRequest: FocusRequest | null;
   isLoading: boolean;
   loadError: string | null;
@@ -56,7 +58,9 @@ export function MapPanel(props: MapPanelProps) {
         zoom={INITIAL_ZOOM}
         scrollWheelZoom
         doubleClickZoom={false}
+        attributionControl={false}
       >
+        <AttributionControl prefix={false} />
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
         <Pane name={POLYGON_PANE} style={{ zIndex: POLYGON_PANE_Z_INDEX }}>
           <SavedPolygonsLayer
@@ -65,7 +69,7 @@ export function MapPanel(props: MapPanelProps) {
             canSelect={mode === 'idle'}
             onSelect={props.onSelectPolygon}
           />
-          <DraftPolygonLayer draft={draftPolygon} />
+          <DraftPolygonLayer draft={draftPolygon} selected={props.isDraftPolygonSelected} />
         </Pane>
         <Pane name={OBJECT_PANE} style={{ zIndex: OBJECT_PANE_Z_INDEX }}>
           <SavedObjectsLayer
@@ -74,7 +78,7 @@ export function MapPanel(props: MapPanelProps) {
             canSelect={mode === 'idle'}
             onSelect={props.onSelectObject}
           />
-          <DraftObjectsLayer drafts={props.draftObjects} />
+          <DraftObjectsLayer drafts={props.draftObjects} selectedId={props.selectedDraftObjectId} />
         </Pane>
         <CursorTracker onChange={setCursor} />
         <MapFocusController request={props.focusRequest} />

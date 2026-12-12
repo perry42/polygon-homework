@@ -27,3 +27,4 @@ Other overrides: `E2E_MONGO_URI`, `E2E_CHROMIUM_PATH`. OpenStreetMap tiles are b
 | `objects-and-table.e2e.ts` | AC-3 Marker and Jeep, AC-4 Map Data table |
 | `storage.e2e.ts` | AC-5 persistence, stored GeoJSON (read straight from MongoDB), 304, validation, 404 |
 | `sync.e2e.ts` | AC-6 polling 304, draft survives a poll, selection cleared by another tab, server down and recovery |
+| `layout.e2e.ts` | UX round: no document scroll at 1280x720 and 1920x1080, long names truncate |

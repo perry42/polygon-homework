@@ -58,4 +58,18 @@ describe('PolygonPanel', () => {
 
     expect(screen.getByLabelText('Name (optional)')).toHaveAttribute('maxlength', '100');
   });
+
+  it('announces how to draw only while drawing', () => {
+    renderPanel({ isDrawing: true });
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Click the map to add vertices; click the first vertex to close.',
+    );
+  });
+
+  it('has no drawing announcement when idle', () => {
+    renderPanel();
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });

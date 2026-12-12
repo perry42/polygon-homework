@@ -78,4 +78,16 @@ describe('ObjectsPanel', () => {
     expect(add).toBeDisabled();
     expect(add).toHaveAttribute('title', 'Finish or cancel the polygon first');
   });
+
+  it('announces how to place an object only while placing', () => {
+    renderPanel({ isPlacing: true, symbol: 'jeep' });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Click the map to place a jeep.');
+  });
+
+  it('has no placing announcement when idle', () => {
+    renderPanel();
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });

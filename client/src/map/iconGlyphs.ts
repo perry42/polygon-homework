@@ -12,10 +12,14 @@ const MARKER_SHAPES = `
   <circle class="object-icon__hole" cx="18" cy="19" r="3.6" />`;
 
 const JEEP_SHAPES = `
-  <path class="object-icon__body" d="M5 23 V17.5 H9 L11.5 12 H23 L25.5 17.5 H31 V23 Z" />
-  <path class="object-icon__hole" d="M13 14.2 H17.4 V17.2 H11.7 Z M19.4 14.2 H22 L23.4 17.2 H19.4 Z" />
-  <circle class="object-icon__wheel" cx="11" cy="24" r="3.2" />
-  <circle class="object-icon__wheel" cx="25" cy="24" r="3.2" />`;
+  <path class="object-icon__body" d="M8 24 V10 H21.6 L23.6 15.6 H29.6 L31.6 17.6 V24 Z" />
+  <path class="object-icon__hole" d="M10.8 12.2 H14.8 V15.6 H10.8 Z M16.6 12.2 H20.4 L21.7 15.6 H16.6 Z" />
+  <circle class="object-icon__wheel" cx="6.2" cy="15.8" r="3.6" />
+  <circle class="object-icon__hub" cx="6.2" cy="15.8" r="1.1" />
+  <circle class="object-icon__wheel" cx="13.2" cy="24.4" r="3.9" />
+  <circle class="object-icon__hub" cx="13.2" cy="24.4" r="1.2" />
+  <circle class="object-icon__wheel" cx="26.4" cy="24.4" r="3.9" />
+  <circle class="object-icon__hub" cx="26.4" cy="24.4" r="1.2" />`;
 
 export const GLYPHS: Record<SymbolType, Glyph> = {
   marker: { size: [36, 40], anchor: [18, 37], ringCenter: [18, 19], shapes: MARKER_SHAPES },

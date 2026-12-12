@@ -99,6 +99,8 @@ export function App() {
         draftPolygon={draft}
         selectedPolygonId={selectedPolygon?.id ?? null}
         selectedObjectId={selectedObject?.id ?? null}
+        selectedDraftObjectId={state.selectedFeature?.type === 'draftObject' ? state.selectedFeature.id : null}
+        isDraftPolygonSelected={state.selectedFeature?.type === 'draftPolygon'}
         focusRequest={focusRequest}
         isLoading={mapQuery.isPending}
         loadError={mapQuery.isError && !mapData ? describeError(mapQuery.error) : null}
