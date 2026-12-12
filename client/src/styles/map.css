@@ -97,3 +97,28 @@
   stroke-dasharray: 4 3;
   stroke-width: 1.5;
 }
+
+.map--drawing,
+.map--drawing.leaflet-grab,
+.map--drawing .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.map-banner {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-seam);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-overlay);
+  transform: translateX(-50%);
+}
+
+.map-banner--error {
+  border-color: var(--color-danger);
+}

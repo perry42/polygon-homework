@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import { App } from './App';
 import { queryClient } from './queryClient';
+import { ToastProvider } from './toast/ToastProvider';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
@@ -18,7 +19,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <ToastProvider>
+        <App />
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 );
