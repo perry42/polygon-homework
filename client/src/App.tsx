@@ -31,7 +31,7 @@ export function App() {
   const canSave = !!draft?.closed && hasDistinctVertices(draft.vertices);
 
   const cancelDrawing = () => { dispatch({ type: 'cancelDrawing' }); };
-  useEscapeKey(isDrawing, cancelDrawing);
+  useEscapeKey(isDrawing && !confirmingDeleteAll, cancelDrawing);
 
   return (
     <main className="app">
@@ -57,7 +57,7 @@ export function App() {
           canSave={canSave}
           isSaving={actions.isSaving}
           canDelete={!!selectedPolygon && !actions.isDeleting}
-          canDeleteAll={polygons.length > 0 && !actions.isDeleting}
+          canDeleteAll={polygons.length > 0 && !actions.isDeleting && !isDrawing}
           onNameChange={(name) => { dispatch({ type: 'setDraftName', name }); }}
           onAdd={() => { dispatch({ type: 'startPolygon' }); }}
           onUndo={() => { dispatch({ type: 'undo' }); }}

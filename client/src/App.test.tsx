@@ -167,6 +167,33 @@ describe('Polygon flow', () => {
     expect(mapApi.createPolygons).toHaveBeenCalledOnce();
   });
 
+  it('refuses to save a name longer than 100 characters', async () => {
+    renderWithProviders(<App />);
+    const panel = within(screen.getByRole('region', { name: 'Polygon' }));
+
+    await startDrawing();
+    clickMap(100, 100);
+    clickMap(200, 100);
+    clickMap(200, 200);
+    clickMap(100, 100);
+    fireEvent.change(panel.getByLabelText('Name (optional)'), { target: { value: 'x'.repeat(101) } });
+    await userEvent.click(panel.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('at most 100 characters');
+    expect(mapApi.createPolygons).not.toHaveBeenCalled();
+  });
+
+  it('disables Delete All while drawing so Esc cannot hit both the dialog and the drawing', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([savedPolygon]));
+    renderWithProviders(<App />);
+    const panel = within(screen.getByRole('region', { name: 'Polygon' }));
+    await waitFor(() => { expect(panel.getByRole('button', { name: 'Delete All' })).toBeEnabled(); });
+
+    await startDrawing();
+
+    expect(panel.getByRole('button', { name: 'Delete All' })).toBeDisabled();
+  });
+
   it('keeps the draft and shows an error toast when saving fails', async () => {
     vi.mocked(mapApi.createPolygons).mockRejectedValue(
       new ApiError(400, { title: 'Bad', errors: { '[0].vertices': ['Polygon edges must not cross.'] } }),

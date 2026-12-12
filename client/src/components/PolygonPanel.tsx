@@ -1,6 +1,5 @@
+import { NAME_MAX_LENGTH } from '../config/limits';
 import { Panel } from './Panel';
-
-const NAME_MAX_LENGTH = 100;
 
 interface PolygonPanelProps {
   name: string;

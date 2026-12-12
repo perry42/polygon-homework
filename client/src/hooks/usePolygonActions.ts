@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { Dispatch } from 'react';
+import { useRef, type Dispatch } from 'react';
+import { NAME_MAX_LENGTH } from '../config/limits';
 import { describeError } from '../api/describeError';
 import { createPolygons, deleteAllPolygons, deletePolygon } from '../api/mapApi';
 import type { InteractionAction, InteractionState } from '../state/interactionReducer';
@@ -26,6 +27,8 @@ interface UsePolygonActionsArgs {
 export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePolygonActionsArgs) {
   const queryClient = useQueryClient();
   const toast = useToast();
+
+  const inFlight = useRef({ save: false, remove: false, removeAll: false });
 
   const resync = () => queryClient.invalidateQueries({ queryKey: MAP_QUERY_KEY });
 
@@ -55,10 +58,15 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
 
   const save = () => {
     const vertices = state.draftPolygon?.vertices;
-    if (!vertices || saveMutation.isPending) {
+    if (!vertices || inFlight.current.save) {
       return;
     }
     const name = state.draftName.trim();
+    if (name.length > NAME_MAX_LENGTH) {
+      toast.error(`The name can have at most ${NAME_MAX_LENGTH} characters.`);
+      return;
+    }
+    inFlight.current.save = true;
     saveMutation.mutate([{ name: name === '' ? null : name, vertices }], {
       onSuccess: () => {
         dispatch({ type: 'clearDraftPolygon' });
@@ -67,13 +75,17 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
       onError: (error) => {
         toast.error(describeError(error));
       },
+      onSettled: () => {
+        inFlight.current.save = false;
+      },
     });
   };
 
   const removeSelected = () => {
-    if (!selectedPolygonId || deleteMutation.isPending) {
+    if (!selectedPolygonId || inFlight.current.remove) {
       return;
     }
+    inFlight.current.remove = true;
     deleteMutation.mutate(selectedPolygonId, {
       onSuccess: () => {
         dispatch({ type: 'deselect' });
@@ -82,13 +94,17 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
       onError: (error) => {
         toast.error(describeError(error));
       },
+      onSettled: () => {
+        inFlight.current.remove = false;
+      },
     });
   };
 
   const removeAll = () => {
-    if (deleteAllMutation.isPending) {
+    if (inFlight.current.removeAll) {
       return;
     }
+    inFlight.current.removeAll = true;
     deleteAllMutation.mutate(undefined, {
       onSuccess: () => {
         dispatch({ type: 'deselect' });
@@ -96,6 +112,9 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
       },
       onError: (error) => {
         toast.error(describeError(error));
+      },
+      onSettled: () => {
+        inFlight.current.removeAll = false;
       },
     });
   };
