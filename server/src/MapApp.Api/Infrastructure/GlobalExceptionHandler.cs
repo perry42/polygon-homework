@@ -11,7 +11,10 @@ namespace MapApp.Api.Infrastructure;
 /// <summary>
 /// Single place where exceptions become RFC 7807 responses. Clients get a stable, generic body;
 /// stack traces, exception messages and MongoDB details are only ever logged. Problems caused by
-/// the client (bad JSON, oversize body, aborted request) are not server errors and are not logged as such.
+/// the client (bad JSON, oversize body, validation failures, aborted request) are not server errors and are
+/// not logged as such. Handled exceptions are logged here only: the framework's own
+/// <c>ExceptionHandlerMiddleware</c> log (Error plus stack trace for every exception) is switched off in
+/// <c>appsettings.json</c> so that a 400 never shows up as a <c>fail:</c> entry.
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
@@ -38,7 +41,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
         var problem = exception switch
         {
-            RequestValidationException validation => BuildValidationProblem(validation.Errors),
+            RequestValidationException validation => LogAndBuildValidation(validation),
             BadHttpRequestException badRequest => BuildClientError(exception, badRequest.StatusCode, "The request could not be processed."),
             JsonException => BuildClientError(exception, StatusCodes.Status400BadRequest, "The request body is not valid JSON."),
             MongoWriteException { WriteError.Code: GeoKeyExtractionErrorCode } => BuildGeometryProblem(),
@@ -69,6 +72,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Status = StatusCodes.Status400BadRequest,
             Detail = "Request validation failed.",
         };
+
+    private ValidationProblemDetails LogAndBuildValidation(RequestValidationException validation)
+    {
+        _logger.LogInformation("Request rejected with 400: {ErrorCount} validation error(s).", validation.Errors.Count);
+        return BuildValidationProblem(validation.Errors);
+    }
 
     /// <summary>Client mistakes are logged at Warning with the exception type only: no stack trace, no user-controlled text.</summary>
     private ProblemDetails BuildClientError(Exception exception, int status, string detail)
