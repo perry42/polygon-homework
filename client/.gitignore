@@ -3,3 +3,5 @@ dist
 .env
 .env.local
 *.tsbuildinfo
+e2e/.runtime/
+e2e/.results/

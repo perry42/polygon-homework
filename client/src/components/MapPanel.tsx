@@ -14,6 +14,7 @@ import { CursorReadout } from './CursorReadout';
 import { CursorTracker } from './CursorTracker';
 import { DraftObjectsLayer } from './DraftObjectsLayer';
 import { DraftPolygonLayer } from './DraftPolygonLayer';
+import { MapFocusController, type FocusRequest } from './MapFocusController';
 import { MapInteractionController } from './MapInteractionController';
 import { MapStatusBanner } from './MapStatusBanner';
 import { SavedObjectsLayer } from './SavedObjectsLayer';
@@ -30,6 +31,7 @@ interface MapPanelProps {
   draftPolygon: DraftPolygon | null;
   selectedPolygonId: string | null;
   selectedObjectId: string | null;
+  focusRequest: FocusRequest | null;
   isLoading: boolean;
   loadError: string | null;
   onRetry: () => void;
@@ -75,6 +77,7 @@ export function MapPanel(props: MapPanelProps) {
           <DraftObjectsLayer drafts={props.draftObjects} />
         </Pane>
         <CursorTracker onChange={setCursor} />
+        <MapFocusController request={props.focusRequest} />
         <MapInteractionController
           mode={mode}
           vertices={draftPolygon?.vertices ?? []}

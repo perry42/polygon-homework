@@ -135,6 +135,20 @@ describe('mapApi', () => {
     });
   });
 
+  it.each([
+    ['missing polygons', { version: 'v', objects: [] }],
+    ['objects not an array', { version: 'v', polygons: [], objects: {} }],
+    ['numeric version', { version: 3, polygons: [], objects: [] }],
+  ])('rejects a malformed map payload: %s', async (_, body) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, body));
+
+    const error = await catchError(getMap());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(502);
+    expect((error as ApiError).title).toBe('Unexpected server response');
+  });
+
   it('rejects a create response whose items are not an array', async () => {
     fetchMock.mockResolvedValue(jsonResponse(201, { version: 'v9', items: null }));
 

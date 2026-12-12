@@ -171,4 +171,61 @@ describe('interactionReducer', () => {
       expect(run([{ type: 'toggleObjectMode' }], selected).selectedFeature).toBeNull();
     });
   });
+
+  describe('table selection and drafts', () => {
+    const polygonFeature = { type: 'polygon', id: 'p1' } as const;
+
+    it('pruneSelection clears a saved selection whose id vanished after a refresh', () => {
+      const selected = run([{ type: 'select', feature: polygonFeature }]);
+
+      expect(run([{ type: 'pruneSelection', polygonIds: ['p2'], objectIds: [] }], selected).selectedFeature).toBeNull();
+      expect(run([{ type: 'pruneSelection', polygonIds: ['p1'], objectIds: [] }], selected)).toBe(selected);
+    });
+
+    it('pruneSelection checks object ids for object selections and ignores draft selections', () => {
+      const object = run([{ type: 'select', feature: { type: 'object', id: 'o1' } }]);
+      expect(run([{ type: 'pruneSelection', polygonIds: ['o1'], objectIds: [] }], object).selectedFeature).toBeNull();
+      expect(run([{ type: 'pruneSelection', polygonIds: [], objectIds: ['o1'] }], object).selectedFeature).not.toBeNull();
+    });
+
+    it('discardDraftObject removes only that draft and its selection', () => {
+      const placed = run([
+        { type: 'toggleObjectMode' },
+        { type: 'placeObject', id: 'd1', position: [1, 1] },
+        { type: 'placeObject', id: 'd2', position: [2, 2] },
+        { type: 'exitObjectMode' },
+        { type: 'select', feature: { type: 'draftObject', id: 'd1' } },
+      ]);
+      expect(placed.selectedFeature?.id).toBe('d1');
+
+      const after = run([{ type: 'discardDraftObject', id: 'd1' }], placed);
+
+      expect(after.draftObjects.map((draft) => draft.id)).toEqual(['d2']);
+      expect(after.selectedFeature).toBeNull();
+    });
+
+    it('discarding a closed draft polygon clears its selection and keeps placing mode', () => {
+      const closed = run([{ type: 'closePolygon' }, { type: 'select', feature: { type: 'draftPolygon', id: 'draft' } }], drawing(3));
+      expect(closed.selectedFeature?.type).toBe('draftPolygon');
+
+      const placing = run([{ type: 'toggleObjectMode' }], closed);
+      const after = run([{ type: 'clearDraftPolygon' }], placing);
+
+      expect(after.draftPolygon).toBeNull();
+      expect(after.selectedFeature).toBeNull();
+      expect(after.mode).toBe('addingObject');
+    });
+
+    it('clearing object drafts after a save drops a draft selection', () => {
+      const state = run([
+        { type: 'toggleObjectMode' },
+        { type: 'placeObject', id: 'd1', position: [1, 1] },
+        { type: 'exitObjectMode' },
+        { type: 'select', feature: { type: 'draftObject', id: 'd1' } },
+        { type: 'clearDraftObjects' },
+      ]);
+
+      expect(state.selectedFeature).toBeNull();
+    });
+  });
 });
