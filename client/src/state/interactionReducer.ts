@@ -16,10 +16,14 @@ export interface DraftObject {
   position: LatLonTuple;
 }
 
+export type SelectedFeatureType = 'polygon' | 'object' | 'draftPolygon' | 'draftObject';
+
 export interface SelectedFeature {
-  type: 'polygon' | 'object';
+  type: SelectedFeatureType;
   id: string;
 }
+
+export const DRAFT_POLYGON_ID = 'draft';
 
 export interface InteractionState {
   mode: InteractionMode;
@@ -45,6 +49,8 @@ export type InteractionAction =
   | { type: 'clearDraftObjects' }
   | { type: 'setObjectSymbol'; symbol: SymbolType }
   | { type: 'setObjectName'; name: string }
+  | { type: 'discardDraftObject'; id: string }
+  | { type: 'pruneSelection'; polygonIds: string[]; objectIds: string[] }
   | { type: 'select'; feature: SelectedFeature }
   | { type: 'deselect' };
 
@@ -59,13 +65,34 @@ export const initialInteractionState: InteractionState = {
 };
 
 function discardPolygonDraft(state: InteractionState): InteractionState {
-  return { ...state, mode: 'idle', draftPolygon: null, draftName: '' };
+  return {
+    ...state,
+    mode: state.mode === 'drawingPolygon' ? 'idle' : state.mode,
+    draftPolygon: null,
+    draftName: '',
+  };
+}
+
+function isSelectionStale(state: InteractionState): boolean {
+  const selected = state.selectedFeature;
+  if (selected?.type === 'draftPolygon') {
+    return !state.draftPolygon?.closed;
+  }
+  if (selected?.type === 'draftObject') {
+    return !state.draftObjects.some((draft) => draft.id === selected.id);
+  }
+  return false;
 }
 
 export function interactionReducer(
   state: InteractionState,
   action: InteractionAction,
 ): InteractionState {
+  const next = reduce(state, action);
+  return isSelectionStale(next) ? { ...next, selectedFeature: null } : next;
+}
+
+function reduce(state: InteractionState, action: InteractionAction): InteractionState {
   switch (action.type) {
     case 'startPolygon':
       if (state.mode === 'drawingPolygon' || state.draftPolygon) {
@@ -152,6 +179,13 @@ export function interactionReducer(
       return { ...state, objectSymbol: action.symbol };
     case 'setObjectName':
       return { ...state, objectName: action.name };
+    case 'discardDraftObject':
+      return { ...state, draftObjects: state.draftObjects.filter((draft) => draft.id !== action.id) };
+    case 'pruneSelection': {
+      const selected = state.selectedFeature;
+      const ids = selected?.type === 'polygon' ? action.polygonIds : selected?.type === 'object' ? action.objectIds : null;
+      return selected && ids && !ids.includes(selected.id) ? { ...state, selectedFeature: null } : state;
+    }
     case 'select':
       return state.mode === 'idle' ? { ...state, selectedFeature: action.feature } : state;
     case 'deselect':
