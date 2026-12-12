@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import * as mapApi from './api/mapApi';
 import { ApiError } from './api/ApiError';
@@ -392,5 +392,141 @@ describe('Objects flow', () => {
     await waitFor(() => { expect(mapApi.deleteObject).toHaveBeenCalledOnce(); });
     expect(vi.mocked(mapApi.deleteObject).mock.calls[0]?.[0]).toBe(savedObject.id);
     expect(await screen.findByText('Object deleted.')).toBeInTheDocument();
+  });
+});
+
+describe('Map Data table and sync', () => {
+  function tableRows() {
+    const panel = within(screen.getByRole('region', { name: 'Map Data' }));
+    return panel.getAllByRole('row').slice(1);
+  }
+
+  it('lists saved polygons and objects with centroid and position coordinates', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([{ ...savedPolygon, name: 'Zone A' }], [savedObject]));
+    renderWithProviders(<App />);
+
+    await waitFor(() => { expect(tableRows()).toHaveLength(2); });
+    expect(tableRows()[0]).toHaveTextContent('Zone A');
+    expect(tableRows()[0]).toHaveTextContent('32.080000');
+    expect(tableRows()[0]).toHaveTextContent('34.796700');
+    expect(tableRows()[1]).toHaveTextContent('Jeep');
+    expect(tableRows()[1]).toHaveTextContent('31.770000');
+    expect(tableRows()[1]).toHaveTextContent('35.210000');
+  });
+
+  it('shows draft rows, discards one without any network call and removes its marker', async () => {
+    renderWithProviders(<App />);
+    await userEvent.click(within(screen.getByRole('region', { name: 'Objects' })).getByRole('button', { name: 'Add' }));
+    clickMap(100, 100);
+    clickMap(200, 100);
+
+    expect(tableRows()).toHaveLength(2);
+    tableRows().forEach((row) => { expect(row).toHaveTextContent('Draft (Unsaved)'); });
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(2);
+
+    const discard = within(tableRows()[0] as HTMLElement).getByRole('button', { name: 'Discard draft' });
+    await userEvent.click(discard);
+
+    expect(tableRows()).toHaveLength(1);
+    expect(document.querySelectorAll('.object-icon--draft')).toHaveLength(1);
+    expect(mapApi.createObjects).not.toHaveBeenCalled();
+    expect(mapApi.deleteObject).not.toHaveBeenCalled();
+  });
+
+  it('selects a saved row, enabling only the matching Delete, and a draft row enables none', async () => {
+    vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([savedPolygon], [savedObject]));
+    renderWithProviders(<App />);
+    await waitFor(() => { expect(tableRows()).toHaveLength(2); });
+    const polygonDelete = within(screen.getByRole('region', { name: 'Polygon' })).getByRole('button', { name: 'Delete' });
+    const objectDelete = within(screen.getByRole('region', { name: 'Objects' })).getByRole('button', { name: 'Delete' });
+
+    await userEvent.click(tableRows()[0] as HTMLElement);
+    expect(tableRows()[0]).toHaveAttribute('aria-current', 'true');
+    expect(polygonDelete).toBeEnabled();
+    expect(objectDelete).toBeDisabled();
+
+    await userEvent.click(tableRows()[1] as HTMLElement);
+    expect(polygonDelete).toBeDisabled();
+    expect(objectDelete).toBeEnabled();
+
+    await userEvent.click(within(screen.getByRole('region', { name: 'Objects' })).getByRole('button', { name: 'Add' }));
+    clickMap(100, 100);
+    await userEvent.click(within(screen.getByRole('region', { name: 'Objects' })).getByRole('button', { name: 'Add' }));
+    await userEvent.click(tableRows()[2] as HTMLElement);
+    expect(tableRows()[2]).toHaveAttribute('aria-current', 'true');
+    expect(polygonDelete).toBeDisabled();
+    expect(objectDelete).toBeDisabled();
+  });
+
+  describe('polling', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('refetches every 10 seconds', async () => {
+      renderWithProviders(<App />);
+      await waitFor(() => { expect(mapApi.getMap).toHaveBeenCalledTimes(1); });
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+      expect(mapApi.getMap).toHaveBeenCalledTimes(2);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+      expect(mapApi.getMap).toHaveBeenCalledTimes(3);
+    });
+
+    it('adds objects saved elsewhere without touching the local drafts or drawing mode', async () => {
+      renderWithProviders(<App />);
+      const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
+      await userEvent.click(polygon.getByRole('button', { name: 'Add' }));
+      clickMap(100, 100);
+      clickMap(200, 100);
+
+      vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([], [savedObject]));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+
+      expect(tableRows()).toHaveLength(1);
+      expect(tableRows()[0]).toHaveTextContent('Jeep');
+      expect(document.querySelectorAll('.object-icon--saved')).toHaveLength(1);
+      expect(document.querySelectorAll('.leaflet-pane path')).not.toHaveLength(0);
+      expect(polygon.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+
+    it('clears the selection when the selected item is deleted elsewhere, without an error', async () => {
+      vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([], [savedObject]));
+      renderWithProviders(<App />);
+      await waitFor(() => { expect(tableRows()).toHaveLength(1); });
+      const objectDelete = within(screen.getByRole('region', { name: 'Objects' })).getByRole('button', { name: 'Delete' });
+      await userEvent.click(tableRows()[0] as HTMLElement);
+      expect(objectDelete).toBeEnabled();
+
+      vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([]));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+
+      expect(tableRows()).toHaveLength(0);
+      expect(objectDelete).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows a Sync problem indicator on a failed poll, keeps the data and clears it on success', async () => {
+      vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([], [savedObject]));
+      renderWithProviders(<App />);
+      await waitFor(() => { expect(tableRows()).toHaveLength(1); });
+
+      vi.mocked(mapApi.getMap).mockRejectedValue(new ApiError(0, { title: 'Network error', detail: 'Cannot reach the server.' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+
+      expect(screen.getByText('Sync problem')).toBeInTheDocument();
+      expect(tableRows()).toHaveLength(1);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      vi.mocked(mapApi.getMap).mockResolvedValue(mapWith([], [savedObject]));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+
+      expect(screen.queryByText('Sync problem')).not.toBeInTheDocument();
+    });
   });
 });

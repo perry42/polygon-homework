@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { describeError } from './api/describeError';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { MapDataPanel } from './components/MapDataPanel';
@@ -11,6 +11,8 @@ import { useMapQuery } from './hooks/mapQuery';
 import { useObjectActions } from './hooks/useObjectActions';
 import { usePolygonActions } from './hooks/usePolygonActions';
 import { hasDistinctVertices } from './map/polygonGeometry';
+import { buildTableRows, featureKey, type TableRow } from './map/tableRows';
+import type { FocusRequest } from './components/MapFocusController';
 import { useMapInteraction } from './state/useMapInteraction';
 import type { ObjectDto, PolygonDto } from './types';
 
@@ -35,6 +37,45 @@ export function App() {
   const actions = usePolygonActions({ state, dispatch, selectedPolygonId: selectedPolygon?.id ?? null });
   const objectActions = useObjectActions({ state, dispatch, selectedObjectId: selectedObject?.id ?? null });
   const nextDraftId = useRef(1);
+  const focusSequence = useRef(0);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+
+  const mapData = mapQuery.data;
+  useEffect(() => {
+    if (mapData) {
+      dispatch({
+        type: 'pruneSelection',
+        polygonIds: mapData.polygons.map((polygon) => polygon.id),
+        objectIds: mapData.objects.map((object) => object.id),
+      });
+    }
+  }, [mapData, dispatch]);
+
+  const rows = useMemo(
+    () =>
+      buildTableRows({
+        polygons,
+        objects,
+        draftPolygon: state.draftPolygon,
+        draftPolygonName: state.draftName,
+        draftObjects: state.draftObjects,
+      }),
+    [polygons, objects, state.draftPolygon, state.draftName, state.draftObjects],
+  );
+  const selectedKey = state.selectedFeature ? featureKey(state.selectedFeature) : null;
+
+  const selectRow = (row: TableRow) => {
+    dispatch({ type: 'select', feature: row.feature });
+    focusSequence.current += 1;
+    setFocusRequest({ target: row.focus, sequence: focusSequence.current });
+  };
+  const discardDraft = (row: TableRow) => {
+    if (row.feature.type === 'draftObject') {
+      dispatch({ type: 'discardDraftObject', id: row.feature.id });
+    } else {
+      dispatch({ type: 'clearDraftPolygon' });
+    }
+  };
 
   const draft = state.draftPolygon;
   const isDrawing = state.mode === 'drawingPolygon';
@@ -58,8 +99,9 @@ export function App() {
         draftPolygon={draft}
         selectedPolygonId={selectedPolygon?.id ?? null}
         selectedObjectId={selectedObject?.id ?? null}
+        focusRequest={focusRequest}
         isLoading={mapQuery.isPending}
-        loadError={mapQuery.isError ? describeError(mapQuery.error) : null}
+        loadError={mapQuery.isError && !mapData ? describeError(mapQuery.error) : null}
         onRetry={() => { void mapQuery.refetch(); }}
         onAddVertex={(point) => { dispatch({ type: 'addVertex', point }); }}
         onClosePolygon={() => { dispatch({ type: 'closePolygon' }); }}
@@ -102,7 +144,14 @@ export function App() {
           onSave={objectActions.save}
           onDelete={objectActions.removeSelected}
         />
-        <MapDataPanel />
+        <MapDataPanel
+          rows={rows}
+          selectedKey={selectedKey}
+          isLoading={mapQuery.isPending}
+          hasSyncProblem={mapQuery.isRefetchError}
+          onSelectRow={selectRow}
+          onDiscardDraft={discardDraft}
+        />
       </div>
       {confirmingDeleteAll && (
         <ConfirmDialog
