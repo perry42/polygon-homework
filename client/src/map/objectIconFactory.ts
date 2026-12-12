@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import type { SymbolType } from '../types';
 import { GLYPHS } from './iconGlyphs';
+import { FALLBACK_SYMBOL, isSymbolType } from './symbolType';
 
 export type ObjectIconState = 'saved' | 'draft' | 'selected';
 
@@ -24,9 +25,10 @@ function buildSvg(symbolType: SymbolType, state: ObjectIconState): string {
 const visualCache = new Map<string, ObjectVisual>();
 
 export function createObjectVisual(
-  symbolType: SymbolType,
+  requestedType: string,
   state: ObjectIconState = 'saved',
 ): ObjectVisual {
+  const symbolType: SymbolType = isSymbolType(requestedType) ? requestedType : FALLBACK_SYMBOL;
   const key = `${symbolType}:${state}`;
   const cached = visualCache.get(key);
   if (cached) {

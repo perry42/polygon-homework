@@ -42,4 +42,10 @@ describe('createObjectVisual', () => {
     expect(createObjectVisual('marker', 'selected')).toBe(selected);
     expect(createObjectVisual('marker', 'saved')).not.toBe(selected);
   });
+
+  it('falls back to the marker icon for an unknown symbol type instead of throwing', () => {
+    const unknown = createObjectVisual('tank', 'saved');
+
+    expect(unknown).toBe(createObjectVisual('marker', 'saved'));
+  });
 });
