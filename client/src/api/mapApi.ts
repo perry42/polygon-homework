@@ -18,7 +18,15 @@ async function readProblem(response: Response): Promise<ProblemDetails> {
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, init);
+  } catch {
+    throw new ApiError(0, {
+      title: 'Network error',
+      detail: 'Cannot reach the server. Check your connection and try again.',
+    });
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await readProblem(response));
   }

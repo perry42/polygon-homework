@@ -98,6 +98,43 @@ describe('mapApi', () => {
     expect((error as ApiError).title).toBe('Request failed (502)');
   });
 
+  it('wraps a network failure in an ApiError with status 0', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const error = await catchError(getMap());
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(0);
+    expect((error as ApiError).title).toBe('Network error');
+    expect((error as ApiError).detail).toContain('Cannot reach the server');
+  });
+
+  it('posts polygons to /api/polygons as an array', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { version: 'v3', items: [] }));
+    const vertices: [number, number][] = [
+      [32.08, 34.78],
+      [32.09, 34.8],
+      [32.07, 34.81],
+    ];
+
+    await createPolygons([{ name: null, vertices }]);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('http://localhost:5080/api/polygons');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify([{ name: null, vertices }]));
+  });
+
+  it('deletes a polygon by encoded id', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await deletePolygon('675800aa11bb22cc33dd44ee');
+
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:5080/api/polygons/675800aa11bb22cc33dd44ee', {
+      method: 'DELETE',
+    });
+  });
+
   it('resolves with undefined on 204 without parsing a body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
