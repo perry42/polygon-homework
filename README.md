@@ -80,7 +80,7 @@ The same keys live in `server/src/MapApp.Api/appsettings.json` (`MongoDb`, `Cors
 
 ### How sync works, and the production upgrade path
 
-The client polls `GET /api/map` with `If-None-Match`. When nothing changed the server answers `304` straight from memory without touching MongoDB, so a short interval is cheap, and polling pauses while the tab is in the background. For a production deployment with many clients, replace polling with server push: Server-Sent Events (one-way, simple, proxy friendly) or WebSockets (if bidirectional messages are ever needed), where the server announces the new version and the client then refetches. That change only touches the transport; the version and the ETag stay as they are.
+The client polls `GET /api/map` with `If-None-Match`. When nothing changed the server answers `304` straight from memory without touching MongoDB, so a short interval is cheap, and polling pauses while the tab is in the background; a request that is superseded is aborted. For a production deployment with many clients, replace polling with server push: Server-Sent Events (one-way, simple, proxy friendly) or WebSockets (if bidirectional messages are ever needed), where the server announces the new version and the client then refetches. That change only touches the transport; the version and the ETag stay as they are.
 
 ## API
 
