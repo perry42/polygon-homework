@@ -52,7 +52,13 @@ public class MapFeatureServiceTests
 
         public int Attempts { get; private set; }
 
-        public Task<string> GetCurrentAsync(CancellationToken cancellationToken) => Task.FromResult("current");
+        public int Reads { get; private set; }
+
+        public Task<string> GetCurrentAsync(CancellationToken cancellationToken)
+        {
+            Reads++;
+            return Task.FromResult("current");
+        }
 
         public Task<string> RotateAsync(CancellationToken cancellationToken)
         {
@@ -96,20 +102,32 @@ public class MapFeatureServiceTests
     {
         var version = new FlakyBoardVersion(failures: 1);
 
-        var deleted = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+        var result = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
 
-        Assert.True(deleted);
+        Assert.NotNull(result?.Version);
         Assert.Equal(2, version.Attempts);
     }
 
     [Fact]
-    public async Task Delete_WhenRotationFailsTwice_StillSucceeds()
+    public async Task Delete_ReturnsTheVersionItProduced_WithoutReadingAgain()
+    {
+        var version = new FlakyBoardVersion(failures: 0);
+
+        var result = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+
+        Assert.Equal("new-version", result?.Version);
+        Assert.Equal(0, version.Reads);
+    }
+
+    [Fact]
+    public async Task Delete_WhenRotationFailsTwice_StillSucceedsWithoutAVersion()
     {
         var version = new FlakyBoardVersion(failures: 2);
 
-        var deleted = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+        var result = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
 
-        Assert.True(deleted);
+        Assert.NotNull(result);
+        Assert.Null(result.Version);
         Assert.Equal(2, version.Attempts);
     }
 
@@ -118,8 +136,9 @@ public class MapFeatureServiceTests
     {
         var version = new FlakyBoardVersion(failures: 2);
 
-        await Service(new FakeRepository(), version).DeleteAllPolygonsAsync(CancellationToken.None);
+        var result = await Service(new FakeRepository(), version).DeleteAllPolygonsAsync(CancellationToken.None);
 
+        Assert.Null(result.Version);
         Assert.Equal(2, version.Attempts);
     }
 }

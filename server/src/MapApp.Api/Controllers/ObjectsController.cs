@@ -32,12 +32,13 @@ public sealed class ObjectsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
-        if (!await _service.DeleteAsync(id, FeatureType.Object, cancellationToken))
+        var result = await _service.DeleteAsync(id, FeatureType.Object, cancellationToken);
+        if (result is null)
         {
             return NotFound();
         }
 
-        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
+        ETagHeaders.ApplyIfKnown(Response, result.Version);
         return NoContent();
     }
 }

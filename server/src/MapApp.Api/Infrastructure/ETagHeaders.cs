@@ -25,4 +25,13 @@ public static class ETagHeaders
         response.Headers.ETag = Format(version);
         response.Headers.CacheControl = "no-cache";
     }
+
+    /// <summary>Applies the validator only when the version is known; a delete whose bump failed sends none.</summary>
+    public static void ApplyIfKnown(HttpResponse response, string? version)
+    {
+        if (version is not null)
+        {
+            Apply(response, version);
+        }
+    }
 }

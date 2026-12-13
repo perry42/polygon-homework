@@ -100,7 +100,7 @@ The e2e run starts its own API on port 5080 (stop yours first) and its own Vite 
 
 - No authentication or authorisation, and no editing of existing polygons or objects (create and delete only).
 - Updates arrive by polling (default 10 s), not by push.
-- The data write and the version bump are two separate writes, so two consecutive MongoDB failures can leave a stale `ETag` until the next change.
+- The data write and the version bump are two separate writes, so a crash or kill between them, or two consecutive MongoDB failures, can leave a stale `ETag` until the next change.
 - Polygons crossing the antimeridian (longitude 180) are not supported, and the self-intersection check is planar while MongoDB is spherical.
 - Drawing is mouse-only; the table and forms are keyboard accessible.
 
