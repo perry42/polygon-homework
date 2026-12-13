@@ -67,7 +67,7 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 - Polling instead of push. Several API instances are safe for the version, but each `304` check costs one primary-key read.
 - **No edit.** A feature is created and deleted, never modified.
 - **Antimeridian:** polygons crossing longitude 180 are unsupported.
-- **Stale ETag edge cases:** the data write and the version bump are two writes. If the bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; after a delete whose bump failed twice, the same happens for the deletion. Both need two consecutive MongoDB failures; a replica-set transaction would remove them.
+- **Stale ETag edge cases:** the data write and the version bump are two writes. If the bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; after a delete whose bump failed twice, the same happens for the deletion. The same gap opens if the process is killed between the two writes, with no MongoDB failure at all. The effect is a stale view until the next change, not data loss; a replica-set transaction would remove it.
 - Planar self-intersection check versus spherical storage (above); tiles come from public OpenStreetMap servers.
 
 ## Packaging

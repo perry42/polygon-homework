@@ -32,12 +32,13 @@ public sealed class PolygonsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
-        if (!await _service.DeleteAsync(id, FeatureType.Polygon, cancellationToken))
+        var result = await _service.DeleteAsync(id, FeatureType.Polygon, cancellationToken);
+        if (result is null)
         {
             return NotFound();
         }
 
-        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
+        ETagHeaders.ApplyIfKnown(Response, result.Version);
         return NoContent();
     }
 
@@ -45,8 +46,7 @@ public sealed class PolygonsController : ControllerBase
     [HttpDelete]
     public async Task<IActionResult> DeleteAll(CancellationToken cancellationToken)
     {
-        await _service.DeleteAllPolygonsAsync(cancellationToken);
-        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
+        ETagHeaders.ApplyIfKnown(Response, (await _service.DeleteAllPolygonsAsync(cancellationToken)).Version);
         return NoContent();
     }
 }

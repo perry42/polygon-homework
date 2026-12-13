@@ -7,6 +7,9 @@ using MapApp.Api.Versioning;
 
 namespace MapApp.Api.Services;
 
+/// <summary>Outcome of a delete; <see cref="Version"/> is null when no version was produced.</summary>
+public sealed record DeleteResult(string? Version);
+
 /// <summary>
 /// Business layer between the controllers and the repository. It validates, converts DTOs to
 /// GeoJSON entities, persists, and bumps the board version. A single service is enough here: a
@@ -79,25 +82,32 @@ public sealed class MapFeatureService
         return new CreatedObjectsDto(version, entities.Select(GeoJsonMapper.ToDto).ToList());
     }
 
-    /// <summary>Deletes one feature of the given type. Returns false (and keeps the version) when nothing matched.</summary>
-    public async Task<bool> DeleteAsync(string id, FeatureType type, CancellationToken cancellationToken)
+    /// <summary>
+    /// Deletes one feature of the given type. Returns null when nothing matched (the version is kept);
+    /// otherwise the version this delete produced, or a result with a null version if it could not be bumped.
+    /// </summary>
+    public async Task<DeleteResult?> DeleteAsync(string id, FeatureType type, CancellationToken cancellationToken)
     {
         if (!await _repository.DeleteAsync(id, type, cancellationToken))
         {
-            return false;
+            return null;
         }
 
-        await RotateAfterDeleteAsync();
-        return true;
+        return new DeleteResult(await RotateAfterDeleteAsync());
     }
 
-    /// <summary>Deletes all polygons. The version changes only if at least one was removed.</summary>
-    public async Task DeleteAllPolygonsAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Deletes all polygons. The version changes only if at least one was removed; the result carries
+    /// the new version (the unchanged one when nothing was removed), or null when the bump failed.
+    /// </summary>
+    public async Task<DeleteResult> DeleteAllPolygonsAsync(CancellationToken cancellationToken)
     {
-        if (await _repository.DeleteAllPolygonsAsync(cancellationToken) > 0)
+        if (await _repository.DeleteAllPolygonsAsync(cancellationToken) == 0)
         {
-            await RotateAfterDeleteAsync();
+            return new DeleteResult(await _boardVersion.GetCurrentAsync(cancellationToken));
         }
+
+        return new DeleteResult(await RotateAfterDeleteAsync());
     }
 
     /// <summary>
@@ -143,15 +153,16 @@ public sealed class MapFeatureService
     /// a narrow gap (data changed, version not bumped) that only a multi-document transaction on a
     /// replica set would close; the next successful change bumps the version again.
     /// </summary>
-    private async Task RotateAfterDeleteAsync()
+    private async Task<string?> RotateAfterDeleteAsync()
     {
         try
         {
-            await RotateVersionAsync();
+            return await RotateVersionAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Version rotation failed after a delete; the version was not bumped.");
+            return null;
         }
     }
 
