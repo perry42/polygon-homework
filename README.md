@@ -18,11 +18,28 @@ Design decisions and their trade-offs are in [docs/ARCHITECTURE.md](docs/ARCHITE
 
 ## Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Node.js 22](https://nodejs.org/) (with npm)
-- [Docker](https://www.docker.com/) (only used for MongoDB)
+- [Docker](https://www.docker.com/): all you need for mode A below, and MongoDB for mode B.
+- Mode B only: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and [Node.js 22](https://nodejs.org/) (with npm).
 
-## Run it
+## Two ways to run it
+
+### A. Everything in Docker (no .NET or Node needed)
+
+Needs only Docker. This builds the API and the client images, starts MongoDB, the API and the client, and opens the app in your browser at <http://localhost:8080>.
+
+```bash
+# Windows (PowerShell)
+./scripts/start.ps1
+
+# macOS / Linux
+./scripts/start.sh
+```
+
+Or by hand: `docker compose --profile app up --build -d`, then open <http://localhost:8080>. The API is on <http://localhost:5080> (no Swagger: the container runs in Production). Stop the app with `docker compose --profile app stop api web` (MongoDB keeps running), or remove everything with `docker compose --profile app down` (the data volume is kept).
+
+Ports 5080 and 8080 must be free, and they are the same API port as in mode B, so run one mode at a time.
+
+### B. Development: MongoDB in Docker, API and client on your machine
 
 From the repository root, in three terminals.
 

@@ -66,6 +66,10 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 - **Stale ETag edge cases:** (1) if the version bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; (2) after a delete whose version could not be persisted, the in-memory version is correct but a restart before the next write would restore the older persisted one. Both need two consecutive MongoDB failures.
 - Planar self-intersection check versus spherical storage (above); tiles come from public OpenStreetMap servers.
 
+## Packaging
+
+`docker compose --profile app up --build` builds two small images: the API (multi-stage .NET SDK to ASP.NET runtime, non-root user) and the client (Vite build served by nginx), and runs them next to MongoDB. The API address is baked into the client at build time (`VITE_API_BASE_URL`) and the API allows exactly one browser origin (`Cors__AllowedOrigins__0`), so both are set together in `docker-compose.yml`. The containers run in Production, so Swagger is off. There is no TLS, authentication or multi-instance support; see the limitations above before exposing this beyond a workstation.
+
 ## Next steps
 
 Edit support for polygons and objects; authentication and per-user ownership; server push (SSE or WebSockets) replacing polling; a shared version store or MongoDB change streams for more than one instance; spherical or antimeridian-aware geometry validation; CI running the unit, integration and e2e suites.

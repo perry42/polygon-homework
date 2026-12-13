@@ -13,5 +13,29 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    profiles: ["app"]
+    build: ./server
+    restart: on-failure
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MongoDb__ConnectionString: mongodb://mongo:27017
+      Cors__AllowedOrigins__0: http://localhost:8080
+    ports:
+      - "127.0.0.1:5080:8080"
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./client
+      args:
+        VITE_API_BASE_URL: http://localhost:5080
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
+
 volumes:
   mapapp-mongo-data:
