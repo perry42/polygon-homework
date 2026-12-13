@@ -151,7 +151,7 @@ public sealed class MapFeatureService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Version rotation failed after a delete; publishing the new version in memory only.");
-            _versionHolder.PublishUnpersisted();
+            await _versionHolder.PublishUnpersistedAsync();
         }
     }
 

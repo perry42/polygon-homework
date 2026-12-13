@@ -23,5 +23,5 @@ public interface IVersionHolder
     /// already changed but the version cannot be stored: clients still see the change at once, and the
     /// next successful <see cref="RotateAsync"/> persists a fresh version. Returns the new version.
     /// </summary>
-    string PublishUnpersisted();
+    Task<string> PublishUnpersistedAsync();
 }

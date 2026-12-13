@@ -165,6 +165,10 @@ public static class FeatureValidator
         {
             errors.Add(key, $"Polygon edges {crossing.First + 1} and {crossing.Second + 1} cross each other; draw a polygon that does not intersect itself.");
         }
+        else if (Math.Abs(PlanarGeometry.SignedArea(ring)) < PlanarGeometry.DegenerateAreaThreshold)
+        {
+            errors.Add(key, "The polygon has no area (all vertices lie on one line); spread the vertices out.");
+        }
     }
 
     private static string? CoordinateError(double[] pair)
