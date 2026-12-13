@@ -9,6 +9,8 @@ export interface FocusRequest {
 
 const FIT_PADDING_PX = 40;
 const FIT_MAX_ZOOM = 16;
+const POINT_MIN_ZOOM = 15;
+const FLY_DURATION_S = 0.8;
 
 export function MapFocusController({ request }: { request: FocusRequest | null }) {
   const map = useMap();
@@ -19,9 +21,13 @@ export function MapFocusController({ request }: { request: FocusRequest | null }
     }
     const { target } = request;
     if (target.kind === 'point') {
-      map.flyTo(target.position, map.getZoom());
+      map.flyTo(target.position, Math.max(map.getZoom(), POINT_MIN_ZOOM), { duration: FLY_DURATION_S });
     } else {
-      map.fitBounds(target.bounds, { padding: [FIT_PADDING_PX, FIT_PADDING_PX], maxZoom: FIT_MAX_ZOOM });
+      map.flyToBounds(target.bounds, {
+        padding: [FIT_PADDING_PX, FIT_PADDING_PX],
+        maxZoom: FIT_MAX_ZOOM,
+        duration: FLY_DURATION_S,
+      });
     }
   }, [request, map]);
 
