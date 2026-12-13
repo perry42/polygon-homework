@@ -37,7 +37,7 @@ public sealed class ObjectsController : ControllerBase
             return NotFound();
         }
 
-        ETagHeaders.Apply(Response, _service.CurrentVersion);
+        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
         return NoContent();
     }
 }

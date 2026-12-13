@@ -17,13 +17,14 @@ public sealed class MapController : ControllerBase
     }
 
     /// <summary>
-    /// Returns the board. When <c>If-None-Match</c> matches the in-memory version the answer is
-    /// <c>304</c> without any database access, which keeps polling nearly free.
+    /// Returns the board. The stored version is read first (one primary-key lookup); when
+    /// <c>If-None-Match</c> matches it the answer is <c>304</c> and the features are never read, which
+    /// keeps polling cheap and gives the same answer on every API instance.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var current = _service.CurrentVersion;
+        var current = await _service.GetCurrentVersionAsync(cancellationToken);
         if (ETagHeaders.IfNoneMatchContains(Request, current))
         {
             ETagHeaders.Apply(Response, current);

@@ -37,7 +37,7 @@ public sealed class PolygonsController : ControllerBase
             return NotFound();
         }
 
-        ETagHeaders.Apply(Response, _service.CurrentVersion);
+        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
         return NoContent();
     }
 
@@ -46,7 +46,7 @@ public sealed class PolygonsController : ControllerBase
     public async Task<IActionResult> DeleteAll(CancellationToken cancellationToken)
     {
         await _service.DeleteAllPolygonsAsync(cancellationToken);
-        ETagHeaders.Apply(Response, _service.CurrentVersion);
+        ETagHeaders.Apply(Response, await _service.GetCurrentVersionAsync(cancellationToken));
         return NoContent();
     }
 }

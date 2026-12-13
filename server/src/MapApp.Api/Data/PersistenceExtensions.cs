@@ -8,7 +8,7 @@ namespace MapApp.Api.Data;
 public static class PersistenceExtensions
 {
     /// <summary>
-    /// Registers the thread-safe, long-lived pieces (client, database gateway, version holder) as
+    /// Registers the thread-safe, long-lived pieces (client, database gateway, version reader) as
     /// singletons and the per-request repository as scoped.
     /// </summary>
     public static IServiceCollection AddMongoPersistence(this IServiceCollection services, IConfiguration configuration)
@@ -29,17 +29,13 @@ public static class PersistenceExtensions
         });
         services.AddSingleton<MapAppDatabase>();
         services.AddSingleton<MongoInitializer>();
-        services.AddSingleton<IMapStateStore, MongoMapStateStore>();
-        services.AddSingleton<IVersionHolder, VersionHolder>();
+        services.AddSingleton<IBoardVersion, MongoBoardVersion>();
         services.AddScoped<IMapFeatureRepository, MapFeatureRepository>();
 
         return services;
     }
 
-    /// <summary>Prepares MongoDB (schema, index, state document) and loads the version into memory.</summary>
-    public static async Task InitializePersistenceAsync(this IServiceProvider services, CancellationToken cancellationToken)
-    {
-        await services.GetRequiredService<MongoInitializer>().InitializeAsync(cancellationToken);
-        await services.GetRequiredService<IVersionHolder>().InitializeAsync(cancellationToken);
-    }
+    /// <summary>Prepares MongoDB: schema, index and the version document.</summary>
+    public static Task InitializePersistenceAsync(this IServiceProvider services, CancellationToken cancellationToken) =>
+        services.GetRequiredService<MongoInitializer>().InitializeAsync(cancellationToken);
 }
