@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, hasDistinctVertices, polygonCentroid, resolveDrawingClick } from './polygonGeometry';
+import { boundsOf, hasDistinctVertices, nearestWorldCopy, polygonCentroid, resolveDrawingClick } from './polygonGeometry';
 
 const first = { x: 100, y: 100 };
 
@@ -44,5 +44,14 @@ describe('polygonCentroid', () => {
 
   it('falls back to the bbox centre for collinear points', () => {
     expect(polygonCentroid([[0, 0], [1, 1], [2, 2]])).toEqual([1, 1]);
+  });
+});
+
+describe('nearestWorldCopy', () => {
+  it('shifts a longitude to the world copy closest to the reference', () => {
+    expect(nearestWorldCopy(-170, 190)).toBe(190);
+    expect(nearestWorldCopy(170, -190)).toBe(-190);
+    expect(nearestWorldCopy(34.8, 40)).toBe(34.8);
+    expect(nearestWorldCopy(34.8, 400)).toBe(394.8);
   });
 });

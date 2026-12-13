@@ -563,3 +563,46 @@ describe('Map Data table and sync', () => {
     expect(paths()).toBe(before + 1);
   });
 });
+
+describe('Clicks on another copy of the world', () => {
+  const FAR_EAST_X = 28_300;
+
+  it('stores an object placed at longitude about 190 as a longitude inside -180..180', async () => {
+    vi.mocked(mapApi.createObjects).mockResolvedValue({ version: 'v2', items: [savedObject] });
+    renderWithProviders(<App />);
+    const objects = within(screen.getByRole('region', { name: 'Objects' }));
+
+    await userEvent.click(objects.getByRole('button', { name: 'Add' }));
+    clickMap(FAR_EAST_X, 100);
+    await userEvent.click(objects.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => { expect(mapApi.createObjects).toHaveBeenCalledOnce(); });
+    const lon = vi.mocked(mapApi.createObjects).mock.calls[0]?.[0][0]?.position[1] ?? Number.NaN;
+    expect(lon).toBeGreaterThanOrEqual(-180);
+    expect(lon).toBeLessThanOrEqual(180);
+    expect(lon).toBeCloseTo(190.3 - 360, 0);
+  });
+
+  it('closes a polygon drawn on another world copy and saves wrapped vertices', async () => {
+    vi.mocked(mapApi.createPolygons).mockResolvedValue({ version: 'v2', items: [savedPolygon] });
+    renderWithProviders(<App />);
+    const polygon = within(screen.getByRole('region', { name: 'Polygon' }));
+
+    await userEvent.click(polygon.getByRole('button', { name: 'Add' }));
+    clickMap(FAR_EAST_X, 100);
+    clickMap(FAR_EAST_X + 200, 100);
+    clickMap(FAR_EAST_X + 200, 200);
+    clickMap(FAR_EAST_X, 100);
+    const save = polygon.getByRole('button', { name: 'Save' });
+    await waitFor(() => { expect(save).toBeEnabled(); });
+    await userEvent.click(save);
+
+    await waitFor(() => { expect(mapApi.createPolygons).toHaveBeenCalledOnce(); });
+    const vertices = vi.mocked(mapApi.createPolygons).mock.calls[0]?.[0][0]?.vertices ?? [];
+    expect(vertices).toHaveLength(3);
+    vertices.forEach(([, lon]) => {
+      expect(lon).toBeGreaterThanOrEqual(-180);
+      expect(lon).toBeLessThanOrEqual(180);
+    });
+  });
+});
