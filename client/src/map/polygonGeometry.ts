@@ -56,3 +56,9 @@ export function polygonCentroid(vertices: LatLonTuple[]): LatLonTuple {
   }
   return [cy / (3 * area2), cx / (3 * area2)];
 }
+
+const WORLD_WIDTH_DEGREES = 360;
+
+export function nearestWorldCopy(lon: number, referenceLon: number): number {
+  return lon + WORLD_WIDTH_DEGREES * Math.round((referenceLon - lon) / WORLD_WIDTH_DEGREES);
+}
