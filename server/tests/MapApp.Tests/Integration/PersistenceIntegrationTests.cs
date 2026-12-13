@@ -46,25 +46,15 @@ public class PersistenceIntegrationTests : IClassFixture<MongoFixture>
     }
 
     [Fact]
-    public async Task MapState_IsCreatedOnce_AndHolderMatchesIt()
+    public async Task MapState_IsCreatedWithNumericVersion_AndReaderMatchesIt()
     {
         var state = _fixture.Database.GetCollection<BsonDocument>(MapAppDatabase.StateCollectionName);
         var document = await state.Find(new BsonDocument("_id", "map")).SingleAsync();
 
-        Assert.Matches("^[0-9a-f]{32}$", document["version"].AsString);
-        Assert.Equal(document["version"].AsString, _fixture.Services.GetRequiredService<IVersionHolder>().Current);
-    }
-
-    [Fact]
-    public async Task RotateAsync_PersistsBeforePublishing()
-    {
-        var holder = _fixture.Services.GetRequiredService<IVersionHolder>();
-
-        var next = await holder.RotateAsync(CancellationToken.None);
-
-        var state = _fixture.Database.GetCollection<BsonDocument>(MapAppDatabase.StateCollectionName);
-        Assert.Equal(next, (await state.Find(new BsonDocument("_id", "map")).SingleAsync())["version"].AsString);
-        Assert.Equal(next, holder.Current);
+        Assert.True(document["version"].IsInt64);
+        Assert.Equal(
+            document["version"].AsInt64.ToString(),
+            await _fixture.Services.GetRequiredService<IBoardVersion>().GetCurrentAsync(CancellationToken.None));
     }
 
     [Fact]

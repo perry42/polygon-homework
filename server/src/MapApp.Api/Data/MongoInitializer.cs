@@ -6,7 +6,7 @@ namespace MapApp.Api.Data;
 
 /// <summary>
 /// Idempotent startup bootstrap: makes sure the collection, its <c>$jsonSchema</c> validator and the
-/// <c>2dsphere</c> index exist. Every step is safe to repeat, so restarts and concurrent instances
+/// <c>2dsphere</c> index exist and that the <c>mapState</c> version is a counter. Every step is safe to repeat, so restarts and concurrent instances
 /// neither fail nor duplicate anything.
 /// </summary>
 public sealed class MongoInitializer
@@ -48,6 +48,7 @@ public sealed class MongoInitializer
     {
         await EnsureFeaturesCollectionAsync(cancellationToken);
         await EnsureGeoIndexAsync(cancellationToken);
+        await EnsureStateDocumentAsync(cancellationToken);
         _logger.LogInformation("MongoDB database {Database} is ready.", _database.Database.DatabaseNamespace.DatabaseName);
     }
 
@@ -72,5 +73,32 @@ public sealed class MongoInitializer
     {
         var keys = Builders<MapFeature>.IndexKeys.Geo2DSphere("geometry");
         return _database.Features.Indexes.CreateOneAsync(new CreateIndexModel<MapFeature>(keys), cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes sure <c>mapState</c> holds a numeric version. A legacy document whose version is a string
+    /// (the old Guid form) is reset to 1, and a missing one is created with 1. Both updates match on
+    /// state, so running them from several instances at once changes nothing the second time.
+    /// </summary>
+    private async Task EnsureStateDocumentAsync(CancellationToken cancellationToken)
+    {
+        var state = _database.Database.GetCollection<BsonDocument>(MapAppDatabase.StateCollectionName);
+        var seed = new BsonDocument { { "version", 1L }, { "updatedAt", DateTime.UtcNow } };
+
+        var legacy = new BsonDocument { { "_id", MapState.SingletonId }, { "version", new BsonDocument("$type", "string") } };
+        await state.UpdateOneAsync(legacy, new BsonDocument("$set", seed), cancellationToken: cancellationToken);
+
+        try
+        {
+            await state.UpdateOneAsync(
+                new BsonDocument("_id", MapState.SingletonId),
+                new BsonDocument("$setOnInsert", seed),
+                new UpdateOptions { IsUpsert = true },
+                cancellationToken);
+        }
+        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            _logger.LogDebug("mapState was created by another instance at the same moment.");
+        }
     }
 }

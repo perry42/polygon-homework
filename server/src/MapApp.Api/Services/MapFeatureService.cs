@@ -15,18 +15,18 @@ namespace MapApp.Api.Services;
 public sealed class MapFeatureService
 {
     private readonly IMapFeatureRepository _repository;
-    private readonly IVersionHolder _versionHolder;
+    private readonly IBoardVersion _boardVersion;
     private readonly ILogger<MapFeatureService> _logger;
 
-    public MapFeatureService(IMapFeatureRepository repository, IVersionHolder versionHolder, ILogger<MapFeatureService> logger)
+    public MapFeatureService(IMapFeatureRepository repository, IBoardVersion boardVersion, ILogger<MapFeatureService> logger)
     {
         _repository = repository;
-        _versionHolder = versionHolder;
+        _boardVersion = boardVersion;
         _logger = logger;
     }
 
-    /// <summary>The current board version, served from memory (no database access).</summary>
-    public string CurrentVersion => _versionHolder.Current;
+    /// <summary>The current board version, read from MongoDB (one primary-key lookup).</summary>
+    public Task<string> GetCurrentVersionAsync(CancellationToken cancellationToken) => _boardVersion.GetCurrentAsync(cancellationToken);
 
     /// <summary>
     /// Reads the whole board. The version is captured before the data: a read racing a mutation may
@@ -35,7 +35,7 @@ public sealed class MapFeatureService
     /// </summary>
     public async Task<MapDto> GetMapAsync(CancellationToken cancellationToken)
     {
-        var version = _versionHolder.Current;
+        var version = await _boardVersion.GetCurrentAsync(cancellationToken);
         var polygons = await _repository.GetPolygonsAsync(cancellationToken);
         var objects = await _repository.GetObjectsAsync(cancellationToken);
 
@@ -128,19 +128,20 @@ public sealed class MapFeatureService
     {
         try
         {
-            return await _versionHolder.RotateAsync(CancellationToken.None);
+            return await _boardVersion.RotateAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Version rotation failed; retrying once.");
-            return await _versionHolder.RotateAsync(CancellationToken.None);
+            return await _boardVersion.RotateAsync(CancellationToken.None);
         }
     }
 
     /// <summary>
     /// A delete cannot be undone, so unlike an insert it must not fail the request when the version
-    /// cannot be stored. After the retry the version is published in memory only: clients see the
-    /// deletion at once, and the next successful rotation persists a fresh version.
+    /// cannot be bumped. After the retry the error is logged and the delete still succeeds. This leaves
+    /// a narrow gap (data changed, version not bumped) that only a multi-document transaction on a
+    /// replica set would close; the next successful change bumps the version again.
     /// </summary>
     private async Task RotateAfterDeleteAsync()
     {
@@ -150,8 +151,7 @@ public sealed class MapFeatureService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Version rotation failed after a delete; publishing the new version in memory only.");
-            await _versionHolder.PublishUnpersistedAsync();
+            _logger.LogError(ex, "Version rotation failed after a delete; the version was not bumped.");
         }
     }
 

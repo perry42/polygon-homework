@@ -15,7 +15,7 @@ namespace MapApp.Tests.Integration;
 /// <summary>
 /// Hosts the real application (<c>Program</c>) in memory against the local compose MongoDB, using a
 /// throwaway database <c>mapapp_tests_&lt;guid&gt;</c> that is dropped on dispose. The Mongo client is
-/// replaced by one that records every command, so tests can prove a code path never queried Mongo.
+/// replaced by one that records every command, so tests can prove which collections a request touched.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
@@ -23,19 +23,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     private readonly ConcurrentQueue<string> _commands = new();
 
-    public ApiFactory()
-    {
-        DatabaseName = $"mapapp_tests_{Guid.NewGuid():N}";
-    }
-
-    public string DatabaseName { get; }
+    /// <summary>
+    /// The throwaway database name. Set it to an existing name to start another instance over that
+    /// database, which simulates a second API replica.
+    /// </summary>
+    public string DatabaseName { get; init; } = $"mapapp_tests_{Guid.NewGuid():N}";
 
     public CapturingLoggerProvider Logs { get; } = new();
 
     public static string ConnectionString =>
         Environment.GetEnvironmentVariable(ConnectionStringVariable) ?? "mongodb://localhost:27017";
 
-    /// <summary>Names of the Mongo commands issued since the last <see cref="ClearCommands"/>.</summary>
+    /// <summary>The Mongo commands issued since the last <see cref="ClearCommands"/>, as <c>command collection</c>.</summary>
     public IReadOnlyCollection<string> Commands => _commands.ToArray();
 
     public IMongoDatabase Database => Services.GetRequiredService<MapAppDatabase>().Database;
@@ -60,7 +59,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 var settings = MongoClientSettings.FromConnectionString(options.ConnectionString);
                 settings.ServerSelectionTimeout = MongoDbOptions.ServerSelectionTimeout;
                 settings.ClusterConfigurator = cluster =>
-                    cluster.Subscribe<MongoDB.Driver.Core.Events.CommandStartedEvent>(e => _commands.Enqueue(e.CommandName));
+                    cluster.Subscribe<MongoDB.Driver.Core.Events.CommandStartedEvent>(
+                        e => _commands.Enqueue($"{e.CommandName} {e.Command.GetValue(e.CommandName, string.Empty)}"));
                 return new MongoClient(settings);
             });
         });

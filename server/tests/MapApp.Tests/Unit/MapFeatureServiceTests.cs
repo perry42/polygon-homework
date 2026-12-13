@@ -41,28 +41,18 @@ public class MapFeatureServiceTests
         public Task<long> DeleteAllPolygonsAsync(CancellationToken cancellationToken) => Task.FromResult(1L);
     }
 
-    private sealed class FlakyVersionHolder : IVersionHolder
+    private sealed class FlakyBoardVersion : IBoardVersion
     {
         private int _failuresLeft;
 
-        public FlakyVersionHolder(int failures)
+        public FlakyBoardVersion(int failures)
         {
             _failuresLeft = failures;
         }
 
-        public string Current => "current";
-
         public int Attempts { get; private set; }
 
-        public int UnpersistedPublishes { get; private set; }
-
-        public Task<string> PublishUnpersistedAsync()
-        {
-            UnpersistedPublishes++;
-            return Task.FromResult("unpersisted");
-        }
-
-        public Task InitializeAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<string> GetCurrentAsync(CancellationToken cancellationToken) => Task.FromResult("current");
 
         public Task<string> RotateAsync(CancellationToken cancellationToken)
         {
@@ -73,19 +63,19 @@ public class MapFeatureServiceTests
 
     private static readonly CreateObjectDto[] OneObject = [new() { SymbolType = SymbolType.Jeep, Position = [1, 1] }];
 
-    private static MapFeatureService Service(FakeRepository repository, FlakyVersionHolder holder) =>
-        new(repository, holder, NullLogger<MapFeatureService>.Instance);
+    private static MapFeatureService Service(FakeRepository repository, FlakyBoardVersion version) =>
+        new(repository, version, NullLogger<MapFeatureService>.Instance);
 
     [Fact]
     public async Task Create_WhenFirstRotationFails_RetriesOnceAndKeepsTheData()
     {
         var repository = new FakeRepository();
-        var holder = new FlakyVersionHolder(failures: 1);
+        var version = new FlakyBoardVersion(failures: 1);
 
-        var created = await Service(repository, holder).CreateObjectsAsync(OneObject, CancellationToken.None);
+        var created = await Service(repository, version).CreateObjectsAsync(OneObject, CancellationToken.None);
 
         Assert.Equal("new-version", created.Version);
-        Assert.Equal(2, holder.Attempts);
+        Assert.Equal(2, version.Attempts);
         Assert.Empty(repository.Undone);
     }
 
@@ -93,9 +83,9 @@ public class MapFeatureServiceTests
     public async Task Create_WhenRotationFailsTwice_UndoesTheInsertSoTheETagCannotGoStale()
     {
         var repository = new FakeRepository();
-        var holder = new FlakyVersionHolder(failures: 2);
+        var version = new FlakyBoardVersion(failures: 2);
 
-        await Assert.ThrowsAsync<IOException>(() => Service(repository, holder).CreateObjectsAsync(OneObject, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => Service(repository, version).CreateObjectsAsync(OneObject, CancellationToken.None));
 
         Assert.Equal(repository.Inserted, repository.Undone);
         Assert.Single(repository.Undone);
@@ -104,32 +94,32 @@ public class MapFeatureServiceTests
     [Fact]
     public async Task Delete_WhenFirstRotationFails_RetriesOnce()
     {
-        var holder = new FlakyVersionHolder(failures: 1);
+        var version = new FlakyBoardVersion(failures: 1);
 
-        var deleted = await Service(new FakeRepository(), holder).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+        var deleted = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
 
         Assert.True(deleted);
-        Assert.Equal(2, holder.Attempts);
+        Assert.Equal(2, version.Attempts);
     }
 
     [Fact]
-    public async Task Delete_WhenRotationFailsTwice_StillSucceedsAndPublishesTheVersionInMemory()
+    public async Task Delete_WhenRotationFailsTwice_StillSucceeds()
     {
-        var holder = new FlakyVersionHolder(failures: 2);
+        var version = new FlakyBoardVersion(failures: 2);
 
-        var deleted = await Service(new FakeRepository(), holder).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+        var deleted = await Service(new FakeRepository(), version).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
 
         Assert.True(deleted);
-        Assert.Equal(1, holder.UnpersistedPublishes);
+        Assert.Equal(2, version.Attempts);
     }
 
     [Fact]
-    public async Task DeleteAllPolygons_WhenRotationFailsTwice_StillSucceedsAndPublishesTheVersionInMemory()
+    public async Task DeleteAllPolygons_WhenRotationFailsTwice_StillSucceeds()
     {
-        var holder = new FlakyVersionHolder(failures: 2);
+        var version = new FlakyBoardVersion(failures: 2);
 
-        await Service(new FakeRepository(), holder).DeleteAllPolygonsAsync(CancellationToken.None);
+        await Service(new FakeRepository(), version).DeleteAllPolygonsAsync(CancellationToken.None);
 
-        Assert.Equal(1, holder.UnpersistedPublishes);
+        Assert.Equal(2, version.Attempts);
     }
 }

@@ -131,7 +131,7 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     [InlineData("list")]
     [InlineData("weak")]
     [InlineData("star")]
-    public async Task GetMap_WithMatchingIfNoneMatch_Returns304WithoutQueryingMongo(string form)
+    public async Task GetMap_WithMatchingIfNoneMatch_Returns304AfterReadingOnlyTheVersion(string form)
     {
         var version = (await _client.GetAsync("/api/map")).Version();
         var header = form switch
@@ -148,7 +148,7 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotModified, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
         Assert.Equal($"\"{version}\"", response.Headers.ETag!.Tag);
-        Assert.Empty(_factory.Commands);
+        Assert.Equal(["find mapState"], _factory.Commands);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
         var response = await _client.SendAsync(ConditionalGet("\"0000\""));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotEmpty(_factory.Commands);
+        Assert.Contains("find mapFeatures", _factory.Commands);
     }
 
     [Fact]
