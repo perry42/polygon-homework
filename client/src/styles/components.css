@@ -331,14 +331,13 @@
 }
 
 .row-select__name {
-  min-width: 0;
+  min-width: 8ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.row-select__type,
-.row-select__draft {
+.row-select__type {
   flex: none;
   white-space: nowrap;
 }
@@ -354,6 +353,10 @@
 }
 
 .row-select__draft {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-draft);
   font-size: var(--text-sm);
   font-style: italic;

@@ -40,7 +40,7 @@ describe('mapApi', () => {
     fetchMock.mockResolvedValue(jsonResponse(200, map));
 
     await expect(getMap()).resolves.toEqual(map);
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:5080/api/map', undefined);
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:5080/api/map', { signal: undefined });
   });
 
   it('posts a JSON array and returns the 201 body', async () => {
@@ -107,6 +107,40 @@ describe('mapApi', () => {
     expect((error as ApiError).status).toBe(0);
     expect((error as ApiError).title).toBe('Network error');
     expect((error as ApiError).detail).toContain('Cannot reach the server');
+  });
+
+  it('passes the abort signal to fetch and rethrows an abort instead of calling it a network error', async () => {
+    const controller = new AbortController();
+    fetchMock.mockRejectedValue(new DOMException('Aborted', 'AbortError'));
+
+    const error = await catchError(getMap(controller.signal));
+
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:5080/api/map', { signal: controller.signal });
+    expect(error).toBeInstanceOf(DOMException);
+    expect((error as DOMException).name).toBe('AbortError');
+  });
+
+  it('drops saved items with unusable geometry and keeps the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const goodPolygon = {
+      id: 'p1', name: null, vertices: [[0, 0], [0, 1], [1, 1]], centroid: [0.3, 0.6],
+      bbox: [[0, 0], [1, 1]], altitude: null, createdAt: 't', updatedAt: 't',
+    };
+    const goodObject = { id: 'o1', name: null, symbolType: 'jeep', position: [1, 2], altitude: null, createdAt: 't', updatedAt: 't' };
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, {
+        version: 'v',
+        polygons: [goodPolygon, { ...goodPolygon, id: 'p2', vertices: [[0, 0]] }, { ...goodPolygon, id: 'p3', centroid: null }],
+        objects: [goodObject, { ...goodObject, id: 'o2', position: null }],
+      }),
+    );
+
+    const map = await getMap();
+
+    expect(map.polygons.map((p) => p.id)).toEqual(['p1']);
+    expect(map.objects.map((o) => o.id)).toEqual(['o1']);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
   it('posts polygons to /api/polygons as an array', async () => {

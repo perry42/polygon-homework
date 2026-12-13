@@ -83,7 +83,7 @@ export function MapDataPanel({
                         <span className={`row-select__type${row.name ? '' : ' row-select__type--only'}`}>
                           {row.typeLabel}
                         </span>
-                        {row.isDraft && <span className="row-select__draft">Draft (Unsaved)</span>}
+                        {row.isDraft && <span className="row-select__draft" title="Draft (Unsaved)">Draft (Unsaved)</span>}
                       </button>
                       {row.isDraft && (
                         <button
