@@ -5,7 +5,7 @@ import { describeError } from '../api/describeError';
 import { createPolygons, deleteAllPolygons, deletePolygon } from '../api/mapApi';
 import type { InteractionAction, InteractionState } from '../state/interactionReducer';
 import { useToast } from '../toast/toastContext';
-import { updateMapCache } from './mapCache';
+import { appendById, updateMapCache } from './mapCache';
 import { MAP_QUERY_KEY } from './mapQuery';
 
 interface UsePolygonActionsArgs {
@@ -27,7 +27,7 @@ export function usePolygonActions({ state, dispatch, selectedPolygonId }: UsePol
     onSuccess: (created) => {
       updateMapCache(queryClient, (map) => ({
         version: created.version,
-        polygons: [...map.polygons, ...created.items],
+        polygons: appendById(map.polygons, created.items),
       }));
     },
     onSettled: resync,

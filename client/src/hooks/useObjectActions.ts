@@ -5,7 +5,7 @@ import { createObjects, deleteObject } from '../api/mapApi';
 import { NAME_MAX_LENGTH } from '../config/limits';
 import type { InteractionAction, InteractionState } from '../state/interactionReducer';
 import { useToast } from '../toast/toastContext';
-import { updateMapCache } from './mapCache';
+import { appendById, updateMapCache } from './mapCache';
 import { MAP_QUERY_KEY } from './mapQuery';
 
 interface UseObjectActionsArgs {
@@ -26,7 +26,7 @@ export function useObjectActions({ state, dispatch, selectedObjectId }: UseObjec
     onSuccess: (created) => {
       updateMapCache(queryClient, (map) => ({
         version: created.version,
-        objects: [...map.objects, ...created.items],
+        objects: appendById(map.objects, created.items),
       }));
     },
     onSettled: resync,
