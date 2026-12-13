@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import { useMap, useMapEvents } from 'react-leaflet';
-import { resolveDrawingClick } from '../map/polygonGeometry';
+import { nearestWorldCopy, resolveDrawingClick } from '../map/polygonGeometry';
 import type { InteractionMode } from '../state/interactionReducer';
 import type { LatLonTuple } from '../types';
 
@@ -27,17 +27,20 @@ export function MapInteractionController({
 
   useMapEvents({
     click(event) {
+      const { lat, lng } = event.latlng.wrap();
       if (mode === 'drawingPolygon') {
         const first = vertices[0];
-        const firstPoint = first ? map.latLngToContainerPoint(first) : null;
+        const firstPoint = first
+          ? map.latLngToContainerPoint([first[0], nearestWorldCopy(first[1], event.latlng.lng)])
+          : null;
         const outcome = resolveDrawingClick(vertices.length, firstPoint, event.containerPoint);
         if (outcome === 'close') {
           onClosePolygon();
         } else {
-          onAddVertex([event.latlng.lat, event.latlng.lng]);
+          onAddVertex([lat, lng]);
         }
       } else if (mode === 'addingObject') {
-        onPlaceObject([event.latlng.lat, event.latlng.lng]);
+        onPlaceObject([lat, lng]);
       } else {
         onBackgroundClick();
       }
