@@ -54,6 +54,14 @@ public class MapFeatureServiceTests
 
         public int Attempts { get; private set; }
 
+        public int UnpersistedPublishes { get; private set; }
+
+        public string PublishUnpersisted()
+        {
+            UnpersistedPublishes++;
+            return "unpersisted";
+        }
+
         public Task InitializeAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<string> RotateAsync(CancellationToken cancellationToken)
@@ -102,5 +110,26 @@ public class MapFeatureServiceTests
 
         Assert.True(deleted);
         Assert.Equal(2, holder.Attempts);
+    }
+
+    [Fact]
+    public async Task Delete_WhenRotationFailsTwice_StillSucceedsAndPublishesTheVersionInMemory()
+    {
+        var holder = new FlakyVersionHolder(failures: 2);
+
+        var deleted = await Service(new FakeRepository(), holder).DeleteAsync("abc", FeatureType.Object, CancellationToken.None);
+
+        Assert.True(deleted);
+        Assert.Equal(1, holder.UnpersistedPublishes);
+    }
+
+    [Fact]
+    public async Task DeleteAllPolygons_WhenRotationFailsTwice_StillSucceedsAndPublishesTheVersionInMemory()
+    {
+        var holder = new FlakyVersionHolder(failures: 2);
+
+        await Service(new FakeRepository(), holder).DeleteAllPolygonsAsync(CancellationToken.None);
+
+        Assert.Equal(1, holder.UnpersistedPublishes);
     }
 }

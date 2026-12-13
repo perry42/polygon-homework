@@ -38,4 +38,19 @@ public sealed class VersionHolder : IVersionHolder
             _writeGate.Release();
         }
     }
+
+    public string PublishUnpersisted()
+    {
+        _writeGate.Wait();
+        try
+        {
+            var next = Guid.NewGuid().ToString("N");
+            _current = next;
+            return next;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
 }

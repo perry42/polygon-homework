@@ -87,7 +87,7 @@ public sealed class MapFeatureService
             return false;
         }
 
-        await RotateVersionAsync();
+        await RotateAfterDeleteAsync();
         return true;
     }
 
@@ -96,7 +96,7 @@ public sealed class MapFeatureService
     {
         if (await _repository.DeleteAllPolygonsAsync(cancellationToken) > 0)
         {
-            await RotateVersionAsync();
+            await RotateAfterDeleteAsync();
         }
     }
 
@@ -134,6 +134,24 @@ public sealed class MapFeatureService
         {
             _logger.LogWarning(ex, "Version rotation failed; retrying once.");
             return await _versionHolder.RotateAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// A delete cannot be undone, so unlike an insert it must not fail the request when the version
+    /// cannot be stored. After the retry the version is published in memory only: clients see the
+    /// deletion at once, and the next successful rotation persists a fresh version.
+    /// </summary>
+    private async Task RotateAfterDeleteAsync()
+    {
+        try
+        {
+            await RotateVersionAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Version rotation failed after a delete; publishing the new version in memory only.");
+            _versionHolder.PublishUnpersisted();
         }
     }
 

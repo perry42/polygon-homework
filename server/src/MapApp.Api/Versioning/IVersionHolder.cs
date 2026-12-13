@@ -17,4 +17,11 @@ public interface IVersionHolder
     /// never observe a new version before it is durable. Returns the new version.
     /// </summary>
     Task<string> RotateAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Publishes a new version in memory only, without persisting it. A last resort for when data has
+    /// already changed but the version cannot be stored: clients still see the change at once, and the
+    /// next successful <see cref="RotateAsync"/> persists a fresh version. Returns the new version.
+    /// </summary>
+    string PublishUnpersisted();
 }
