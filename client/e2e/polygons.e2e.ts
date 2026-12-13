@@ -71,6 +71,7 @@ test.describe('AC-2 polygon Add / Save / Delete / Delete All', () => {
       const offset = name === 'Alpha' ? -60 : 60;
       await board.startPolygon(TRIANGLE.map((p) => ({ dx: p.dx + offset, dy: p.dy })), true);
       await board.polygonButton('Save').click();
+      await expect(board.toast('Polygon saved.')).toBeVisible();
       await expect(board.rowByText(name)).toHaveCount(1);
     }
     expect((await getMap(request)).polygons).toHaveLength(2);

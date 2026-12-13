@@ -68,7 +68,7 @@ test.describe('AC-5 persistence through the REST API into MongoDB as GeoJSON', (
   test('GET /api/map answers 304 for a matching If-None-Match and a new ETag after a change', async ({ request }) => {
     const first = await request.get(`${API_URL}/api/map`);
     const etag = required(first.headers().etag, 'an ETag header');
-    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(etag).toMatch(/^"\d+"$/);
     expect(first.headers()['cache-control']).toContain('no-cache');
 
     const revalidated = await request.get(`${API_URL}/api/map`, { headers: { 'If-None-Match': etag } });
