@@ -84,4 +84,35 @@ public class GeoKeyBackstopTests : IClassFixture<MongoFixture>
         Assert.Equal(500, status);
         Assert.Equal("An unexpected error occurred.", body.GetProperty("title").GetString());
     }
+
+    [Fact]
+    public async Task TwoDSphereIndex_AcceptsSmallPolygonsInEitherRingOrientation()
+    {
+        var collection = _fixture.Database.GetCollection<BsonDocument>("orientationProbe");
+        await collection.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(Builders<BsonDocument>.IndexKeys.Geo2DSphere("geometry")));
+
+        BsonDocument Square(string name, params double[][] ring) => new()
+        {
+            ["name"] = name,
+            ["geometry"] = new BsonDocument { ["type"] = "Polygon", ["coordinates"] = new BsonArray { new BsonArray(ring.Select(p => new BsonArray(p))) } },
+        };
+
+        try
+        {
+            await collection.InsertManyAsync(
+            [
+                Square("ccw", [0, 0], [1, 0], [1, 1], [0, 1], [0, 0]),
+                Square("cw", [0, 0], [0, 1], [1, 1], [1, 0], [0, 0]),
+            ]);
+
+            var inside = Builders<BsonDocument>.Filter.GeoIntersects("geometry", new MongoDB.Driver.GeoJsonObjectModel.GeoJsonPoint<MongoDB.Driver.GeoJsonObjectModel.GeoJson2DGeographicCoordinates>(new(0.5, 0.5)));
+            var names = (await collection.Find(inside).ToListAsync()).Select(d => d["name"].AsString).Order().ToList();
+
+            Assert.Equal(["ccw", "cw"], names);
+        }
+        finally
+        {
+            await _fixture.Database.DropCollectionAsync("orientationProbe");
+        }
+    }
 }

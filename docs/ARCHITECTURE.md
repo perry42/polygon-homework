@@ -29,11 +29,13 @@ A single GUID `version` represents the whole board and changes on every mutation
 
 Write order is features first, then `mapState`, then the in-memory swap, serialised by a semaphore. A reader captures the version before the data, so a read racing a write can return newer data under an older tag (one extra `200` later) but never older data under a newer tag. The version is for sync, not locking: mutations are never rejected because of it.
 
+**Version bump failures.** An insert is undone if the version cannot be stored (see below), because leaving new data under the old tag would hide it from other clients. A delete cannot be undone, so it never fails the request: after one retry the new version is published in memory only, clients see the deletion immediately, and the next successful rotation persists a fresh version. The remaining gap is a process restart before that next write, which would reload the older persisted version.
+
 **Single-instance limit.** The in-memory copy is the fast path, so two API instances would each answer `304` from a stale copy after the other one writes. Scaling out needs the version read from a shared store (or a change stream/pub-sub) instead.
 
 ## Validation and geometry
 
-Self-intersecting polygons are rejected by our own segment-intersection check (non-adjacent edges, O(n^2), fine for at most 500 vertices) because it can name the crossing edges in a message the user can act on. MongoDB's own `2dsphere` rejection remains as a backstop and is mapped to `400`, never `500`. Caveat: our check is planar (lon as x, lat as y) while MongoDB works on a sphere, so a very large polygon can pass ours and still be refused by MongoDB; that case lands in the backstop with a generic message. For the same reason the centroid is a planar area-weighted centroid and may lie outside a concave polygon.
+Self-intersecting polygons are rejected by our own segment-intersection check (non-adjacent edges, O(n^2), fine for at most 500 vertices) because it can name the crossing edges in a message the user can act on. MongoDB's own `2dsphere` rejection remains as a backstop and is mapped to `400`, never `500`. MongoDB accepts a small polygon in either ring orientation (verified by an integration test), so orientation is normalised for consistency, not because the database requires it. Caveat: our check is planar (lon as x, lat as y) while MongoDB works on a sphere, so a very large polygon can pass ours and still be refused by MongoDB; that case lands in the backstop with a generic message. For the same reason the centroid is a planar area-weighted centroid and may lie outside a concave polygon.
 
 ## Atomic bulk writes
 
@@ -42,6 +44,7 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 ## Client state
 
 - **Server state: TanStack Query.** Caching, polling (`refetchInterval`, paused in background tabs), retries, loading and error states come from the library. Mutations update the cache from the response, then revalidate.
+- **Defensive boundary.** `mapApi.ts` is the only place that touches `fetch`. It checks the response shape (a wrong shape becomes a `502` `ApiError`), drops saved items whose geometry cannot be drawn (with a console warning) so one bad record cannot blank the map, and forwards React Query's `AbortSignal` so a superseded request is really cancelled.
 - **Local state: a reducer.** Drafts (the polygon being drawn, unsaved objects), the current mode and the selection are UI state with many coupled transitions, so they live in one pure, unit-tested reducer.
 - **Why drafts survive polls.** Drafts are never in the query cache, so a refetch cannot overwrite them. After each refresh only the *selection* is pruned of ids that no longer exist (deleted in another tab). The table merges saved rows and draft rows at render time.
 - **Same-tick double submit.** A mutation's `isPending` flag only updates after a render, so a fast double click could send two requests. Each action also checks a `useRef` flag set synchronously, closing that gap.
@@ -60,7 +63,7 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 - **Single API instance** (in-memory version, see above); polling instead of push.
 - **No edit.** A feature is created and deleted, never modified.
 - **Antimeridian:** polygons crossing longitude 180 are unsupported.
-- **Stale ETag edge case:** if the version bump fails twice and the compensating delete also fails, new data sits under the old version and other clients will not see it until the next change.
+- **Stale ETag edge cases:** (1) if the version bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; (2) after a delete whose version could not be persisted, the in-memory version is correct but a restart before the next write would restore the older persisted one. Both need two consecutive MongoDB failures.
 - Planar self-intersection check versus spherical storage (above); tiles come from public OpenStreetMap servers.
 
 ## Next steps

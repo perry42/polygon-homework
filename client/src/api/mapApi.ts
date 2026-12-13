@@ -4,7 +4,10 @@ import type {
   CreatedObjectsDto,
   CreatedPolygonsDto,
   CreatePolygonDto,
+  LatLonTuple,
   MapDto,
+  ObjectDto,
+  PolygonDto,
   ProblemDetails,
 } from '../types';
 import { ApiError } from './ApiError';
@@ -21,7 +24,10 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, init);
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error;
+    }
     throw new ApiError(0, {
       title: 'Network error',
       detail: 'Cannot reach the server. Check your connection and try again.',
@@ -64,12 +70,47 @@ function unexpectedResponse(): ApiError {
   });
 }
 
-export async function getMap(): Promise<MapDto> {
-  const map = await request<MapDto>('/api/map');
+function isLatLon(value: unknown): value is LatLonTuple {
+  return Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
+function isRenderablePolygon(polygon: PolygonDto): boolean {
+  return (
+    Array.isArray(polygon.vertices) &&
+    polygon.vertices.length >= 3 &&
+    polygon.vertices.every(isLatLon) &&
+    isLatLon(polygon.centroid) &&
+    Array.isArray(polygon.bbox) &&
+    isLatLon(polygon.bbox[0]) &&
+    isLatLon(polygon.bbox[1])
+  );
+}
+
+function isRenderableObject(object: ObjectDto): boolean {
+  return isLatLon(object.position);
+}
+
+/**
+ * Drops saved items the map layers cannot draw (missing or malformed geometry) so one bad record
+ * cannot blank the whole map; the rest of the board still renders.
+ */
+function keepRenderable(map: MapDto): MapDto {
+  const polygons = map.polygons.filter(isRenderablePolygon);
+  const objects = map.objects.filter(isRenderableObject);
+  const dropped = map.polygons.length - polygons.length + (map.objects.length - objects.length);
+  if (dropped > 0) {
+    console.warn(`Ignored ${String(dropped)} saved item(s) with unusable geometry.`);
+    return { ...map, polygons, objects };
+  }
+  return map;
+}
+
+export async function getMap(signal?: AbortSignal): Promise<MapDto> {
+  const map = await request<MapDto>('/api/map', { signal });
   if (typeof map.version !== 'string' || !Array.isArray(map.polygons) || !Array.isArray(map.objects)) {
     throw unexpectedResponse();
   }
-  return map;
+  return keepRenderable(map);
 }
 
 export async function createPolygons(items: CreatePolygonDto[]): Promise<CreatedPolygonsDto> {

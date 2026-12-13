@@ -26,18 +26,3 @@ mongo-data/
 Thumbs.db
 .idea/
 .vscode/
-
-# --- Private working files (AI workflow, planning, study notes) ---
-.claude/
-CLAUDE.md
-NEXT_SESSION.md
-DESIGN_REVIEW.md
-docs/ROADMAP.md
-docs/LEARNING_NOTES.md
-docs/specs/
-docs/phase-notes/
-docs/INTERVIEW_QA.md
-Interview_Task_Map_App_ENGLISH_1.docx
-.impeccable/
-PRODUCT.md
-DESIGN.md

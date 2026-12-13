@@ -7,7 +7,7 @@ export const MAP_QUERY_KEY = ['map'] as const;
 export function useMapQuery() {
   return useQuery({
     queryKey: MAP_QUERY_KEY,
-    queryFn: getMap,
+    queryFn: ({ signal }) => getMap(signal),
     retry: 1,
     refetchInterval: POLL_INTERVAL_MS,
     refetchIntervalInBackground: false,
