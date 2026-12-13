@@ -110,11 +110,7 @@ public sealed class MapFeatureService
         return new DeleteResult(await RotateAfterDeleteAsync());
     }
 
-    /// <summary>
-    /// Writes the features first and rotates the version second, so a new version never precedes its
-    /// data. If the version cannot be bumped even after a retry, the insert is undone: leaving new
-    /// data under the old version would let clients keep a stale ETag and never see the change.
-    /// </summary>
+    /// <summary>Data first, version second. If the bump fails after a retry, the insert is undone so clients cannot keep a stale ETag.</summary>
     private async Task<string> PersistAsync(IReadOnlyList<MapFeature> entities, CancellationToken cancellationToken)
     {
         await _repository.InsertManyAsync(entities, cancellationToken);
@@ -129,11 +125,7 @@ public sealed class MapFeatureService
         }
     }
 
-    /// <summary>
-    /// Rotates the version once more if the first attempt fails (a transient Mongo error). It uses no
-    /// request cancellation token because the data is already written; abandoning the bump would
-    /// strand clients on a stale ETag.
-    /// </summary>
+    /// <summary>Retries the bump once. Ignores request cancellation: the data is already written.</summary>
     private async Task<string> RotateVersionAsync()
     {
         try
@@ -147,12 +139,7 @@ public sealed class MapFeatureService
         }
     }
 
-    /// <summary>
-    /// A delete cannot be undone, so unlike an insert it must not fail the request when the version
-    /// cannot be bumped. After the retry the error is logged and the delete still succeeds. This leaves
-    /// a narrow gap (data changed, version not bumped) that only a multi-document transaction on a
-    /// replica set would close; the next successful change bumps the version again.
-    /// </summary>
+    /// <summary>A delete cannot be undone, so a failed bump is logged (returns null) instead of failing the request.</summary>
     private async Task<string?> RotateAfterDeleteAsync()
     {
         try
