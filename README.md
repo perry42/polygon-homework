@@ -50,6 +50,10 @@ Open <http://localhost:5173>.
 
 Map tiles come from OpenStreetMap, so the browser needs internet access. If MongoDB is not reachable the API logs a critical message and exits; start the container first.
 
+Troubleshooting:
+- `npm run dev` refuses to start with "Port 5173 is already in use": the dev server is pinned to 5173 (`strictPort`) because the API's CORS policy allows exactly that origin. Free the port, or run the client on another port and start the API with `Cors__AllowedOrigins__0=http://localhost:<port>`.
+- `docker compose up` reports that the container name `/mapapp-mongo` is already in use: a container from an earlier run exists. Start it with `docker start mapapp-mongo`, or remove it first with `docker rm -f mapapp-mongo`.
+
 To stop: `Ctrl+C` in each terminal, and `docker compose down` for MongoDB (add `-v` to also delete the stored data).
 
 ## Configuration
