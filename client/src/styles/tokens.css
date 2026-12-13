@@ -36,7 +36,8 @@
   --radius-sm: 4px;
   --radius-md: 6px;
 
-  --control-height: 28px;
+  --control-height: 32px;
+  --control-min-width: 64px;
   --row-height: 28px;
   --panel-header-height: 38px;
   --side-column-min: 320px;

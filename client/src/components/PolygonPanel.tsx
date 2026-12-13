@@ -57,7 +57,7 @@ export function PolygonPanel(props: PolygonPanelProps) {
         <button type="button" className="btn btn--destructive" disabled={!canDelete} onClick={props.onDelete}>
           Delete
         </button>
-        <button type="button" className="btn btn--destructive" disabled={!canDeleteAll} onClick={props.onDeleteAll}>
+        <button type="button" className="btn btn--destructive btn--destructive-quiet" disabled={!canDeleteAll} onClick={props.onDeleteAll}>
           Delete All
         </button>
       </div>

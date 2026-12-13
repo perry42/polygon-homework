@@ -1,4 +1,5 @@
 .btn {
+  min-width: var(--control-min-width);
   height: var(--control-height);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
@@ -10,7 +11,13 @@
   cursor: pointer;
   transition:
     background-color var(--duration-fast) ease-out,
-    border-color var(--duration-fast) ease-out;
+    border-color var(--duration-fast) ease-out,
+    color var(--duration-fast) ease-out,
+    transform var(--duration-fast) ease-out;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn--primary {
@@ -24,28 +31,34 @@
 
 .btn--secondary {
   border-color: var(--color-seam);
-}
-
-.btn--secondary:hover:not(:disabled) {
   background: var(--color-surface-raised);
 }
 
+.btn--secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-text) 35%, var(--color-seam));
+}
+
 .btn--destructive {
-  border-color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 60%, transparent);
   color: var(--color-danger);
+}
+
+.btn--destructive-quiet {
+  border-color: transparent;
 }
 
 .btn--destructive:hover:not(:disabled),
 .btn--destructive:active:not(:disabled),
 .btn--destructive:focus-visible {
+  border-color: var(--color-danger);
   background: var(--color-danger);
   color: var(--color-on-accent);
 }
 
 .btn:disabled {
-  border-color: var(--color-seam);
+  border-color: transparent;
   background: transparent;
-  color: var(--color-text-muted);
+  color: color-mix(in srgb, var(--color-text-muted) 70%, transparent);
   cursor: not-allowed;
 }
 
