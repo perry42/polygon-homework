@@ -139,10 +139,24 @@ The e2e run starts its own API on port 5080 (so stop your dev API first) and its
 6. Open a second tab at the same URL. Add something in one tab and it appears in the other within one poll interval. A half-drawn polygon in the second tab is not lost when the refresh arrives.
 7. Stop the API: the Map Data panel shows a sync problem and keeps the data and drafts on screen; it recovers by itself when the API is back.
 
-## Screenshots to add
+## Screenshots
 
-- Map with a saved polygon, a marker and a jeep, and the Map Data table next to it
-- Polygon being drawn (draft state)
-- Delete All confirmation dialog
-- Two browser tabs side by side showing sync
-- Swagger UI (`/swagger`)
+**Map with a saved polygon, a marker and a jeep, and the Map Data table**
+
+![Overview](docs/screenshots/01-overview.png)
+
+**Polygon being drawn (draft state, amber)**
+
+![Drawing a polygon](docs/screenshots/02-drawing-polygon.png)
+
+**Delete All asks for confirmation**
+
+![Delete All confirmation](docs/screenshots/03-delete-all-confirmation.png)
+
+**Two tabs in sync: a jeep saved in the right tab appears in the left one within a poll interval**
+
+![Two tabs in sync](docs/screenshots/04-two-tabs-sync.png)
+
+**Swagger UI (`/swagger`, Development only)**
+
+![Swagger UI](docs/screenshots/05-swagger.png)
