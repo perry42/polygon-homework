@@ -25,13 +25,13 @@ React client  --HTTP/JSON-->  Controllers  ->  MapFeatureService  ->  Repository
 
 ## Sync: one version, ETag and 304
 
-A single GUID `version` represents the whole board and changes on every mutation that changed data. It is the `ETag` (strong) of `GET /api/map`, and the response is `Cache-Control: no-cache`, so the browser revalidates by itself with `If-None-Match`; the client has no version logic. If the tag matches, the server returns `304` from an in-memory copy of the version without querying MongoDB, so frequent polling costs almost nothing.
+A single counter `version` represents the whole board and goes up by one on every mutation that changed data. It lives in the `mapState` document in MongoDB and is bumped with one atomic `$inc`, so concurrent writers always get distinct, increasing values. Its decimal form is the `ETag` (strong) of `GET /api/map`, and the response is `Cache-Control: no-cache`, so the browser revalidates by itself with `If-None-Match`; the client has no version logic and treats the value as opaque. On every `GET` the server reads the stored version (one primary-key lookup) and answers `304` if it matches, without reading the features. Because nothing is cached in the process, any number of API instances give the same answer and a restart loses nothing.
 
-Write order is features first, then `mapState`, then the in-memory swap, serialised by a semaphore. A reader captures the version before the data, so a read racing a write can return newer data under an older tag (one extra `200` later) but never older data under a newer tag. The version is for sync, not locking: mutations are never rejected because of it.
+Write order is features first, then the version bump. A reader captures the version before the data, so a read racing a write can return newer data under an older tag (one extra `200` later) but never older data under a newer tag. The version is for sync, not locking: mutations are never rejected because of it.
 
-**Version bump failures.** An insert is undone if the version cannot be stored (see below), because leaving new data under the old tag would hide it from other clients. A delete cannot be undone, so it never fails the request: after one retry the new version is published in memory only, clients see the deletion immediately, and the next successful rotation persists a fresh version. The remaining gap is a process restart before that next write, which would reload the older persisted version.
+**Version bump failures.** An insert is undone if the version cannot be bumped after one retry (see below), because leaving new data under the old tag would hide it from other clients. A delete cannot be undone, so it never fails the request: after one retry the error is logged and the delete still succeeds. The remaining gap is that the data changed but the version did not, until the next change. The data write and the version bump are two separate writes; only a multi-document transaction on a replica set would close this, and the compose setup runs a single standalone server.
 
-**Single-instance limit.** The in-memory copy is the fast path, so two API instances would each answer `304` from a stale copy after the other one writes. Scaling out needs the version read from a shared store (or a change stream/pub-sub) instead.
+**Migration.** At startup an old `mapState` whose `version` is a string (the earlier GUID form) is reset to the number 1, and a missing document is created with 1. Both steps are idempotent and safe when several instances start together.
 
 ## Validation and geometry
 
@@ -60,16 +60,16 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 ## Known limitations
 
 - **No authentication or authorisation.** Anyone who can reach the API can read and delete everything.
-- **Single API instance** (in-memory version, see above); polling instead of push.
+- Polling instead of push. Several API instances are safe for the version, but each `304` check costs one primary-key read.
 - **No edit.** A feature is created and deleted, never modified.
 - **Antimeridian:** polygons crossing longitude 180 are unsupported.
-- **Stale ETag edge cases:** (1) if the version bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; (2) after a delete whose version could not be persisted, the in-memory version is correct but a restart before the next write would restore the older persisted one. Both need two consecutive MongoDB failures.
+- **Stale ETag edge cases:** the data write and the version bump are two writes. If the bump fails twice and the compensating delete of an insert also fails, new data sits under the old version until the next change; after a delete whose bump failed twice, the same happens for the deletion. Both need two consecutive MongoDB failures; a replica-set transaction would remove them.
 - Planar self-intersection check versus spherical storage (above); tiles come from public OpenStreetMap servers.
 
 ## Packaging
 
-`docker compose --profile app up --build` builds two small images: the API (multi-stage .NET SDK to ASP.NET runtime, non-root user) and the client (Vite build served by nginx), and runs them next to MongoDB. The API address is baked into the client at build time (`VITE_API_BASE_URL`) and the API allows exactly one browser origin (`Cors__AllowedOrigins__0`), so both are set together in `docker-compose.yml`. The containers run in Production, so Swagger is off. There is no TLS, authentication or multi-instance support; see the limitations above before exposing this beyond a workstation.
+`docker compose --profile app up --build` builds two small images: the API (multi-stage .NET SDK to ASP.NET runtime, non-root user) and the client (Vite build served by nginx), and runs them next to MongoDB. The API address is baked into the client at build time (`VITE_API_BASE_URL`) and the API allows exactly one browser origin (`Cors__AllowedOrigins__0`), so both are set together in `docker-compose.yml`. The containers run in Production, so Swagger is off. There is no TLS or authentication; see the limitations above before exposing this beyond a workstation.
 
 ## Next steps
 
-Edit support for polygons and objects; authentication and per-user ownership; server push (SSE or WebSockets) replacing polling; a shared version store or MongoDB change streams for more than one instance; spherical or antimeridian-aware geometry validation; CI running the unit, integration and e2e suites.
+Edit support for polygons and objects; authentication and per-user ownership; server push (SSE or WebSockets) replacing polling; MongoDB change streams to avoid polling the version; spherical or antimeridian-aware geometry validation; CI running the unit, integration and e2e suites.
