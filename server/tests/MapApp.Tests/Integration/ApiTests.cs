@@ -364,14 +364,16 @@ public sealed class ApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
-    public async Task CollinearTriangle_IsAcceptedWithBboxCentreAsCentroid()
+    public async Task CollinearTriangle_IsRejectedAsHavingNoAreaAndNothingIsStored()
     {
         var body = """[{ "vertices": [[0, 0], [1, 1], [2, 2]] }]""";
 
-        var (response, created) = await PostAsync(_client, "/api/polygons", body);
+        var (response, problem) = await PostAsync(_client, "/api/polygons", body);
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal([1.0, 1.0], created.GetProperty("items")[0].GetProperty("centroid").EnumerateArray().Select(n => n.GetDouble()));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("no area", problem.GetRawText());
+        var map = await GetMapAsync(_client);
+        Assert.Equal(0, map.GetProperty("polygons").GetArrayLength());
     }
 
     [Fact]

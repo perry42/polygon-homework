@@ -39,9 +39,9 @@ public sealed class VersionHolder : IVersionHolder
         }
     }
 
-    public string PublishUnpersisted()
+    public async Task<string> PublishUnpersistedAsync()
     {
-        _writeGate.Wait();
+        await _writeGate.WaitAsync(CancellationToken.None);
         try
         {
             var next = Guid.NewGuid().ToString("N");

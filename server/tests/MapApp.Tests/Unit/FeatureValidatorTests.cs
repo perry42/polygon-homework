@@ -173,6 +173,20 @@ public class FeatureValidatorTests
     }
 
     [Fact]
+    public void CollinearVertices_AreRejectedAsHavingNoArea()
+    {
+        var errors = Validate([[0, 0], [1, 1], [2, 2]]);
+
+        Assert.Contains("no area", Assert.Single(Assert.Single(errors).Value));
+    }
+
+    [Fact]
+    public void ThinButRealSliver_IsAccepted()
+    {
+        Assert.Empty(Validate([[0, 0], [0, 1], [0.0001, 0.5]]));
+    }
+
+    [Fact]
     public void ClosedRingOf501Points_IsAcceptedBecauseTheClosingPointIsDropped()
     {
         var ring = Circle(500).Append(Circle(500)[0]).ToArray();

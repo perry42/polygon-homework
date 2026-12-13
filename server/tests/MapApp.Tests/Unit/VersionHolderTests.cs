@@ -24,14 +24,14 @@ public partial class VersionHolderTests
     }
 
     [Fact]
-    public async Task PublishUnpersisted_ChangesTheVersionInMemoryWithoutTouchingTheStore()
+    public async Task PublishUnpersistedAsync_ChangesTheVersionInMemoryWithoutTouchingTheStore()
     {
         var store = new FakeStore();
         var holder = new VersionHolder(store);
         await holder.InitializeAsync(CancellationToken.None);
         var persisted = store.Persisted;
 
-        var next = holder.PublishUnpersisted();
+        var next = await holder.PublishUnpersistedAsync();
 
         Assert.Equal(next, holder.Current);
         Assert.NotEqual(persisted, next);

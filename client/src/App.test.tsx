@@ -477,6 +477,34 @@ describe('Map Data table and sync', () => {
       expect(mapApi.getMap).toHaveBeenCalledTimes(3);
     });
 
+    it('keeps a just-saved polygon visible when a poll that started before the save answers late (invalidate cancels it)', async () => {
+      renderWithProviders(<App />);
+      await waitFor(() => { expect(mapApi.getMap).toHaveBeenCalledTimes(1); });
+
+      let answerStalePoll: (map: MapDto) => void = () => undefined;
+      vi.mocked(mapApi.getMap).mockImplementationOnce(
+        () => new Promise<MapDto>((resolve) => { answerStalePoll = resolve; }),
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+      expect(mapApi.getMap).toHaveBeenCalledTimes(2);
+
+      vi.mocked(mapApi.createPolygons).mockResolvedValue({ version: 'v2', items: [savedPolygon] });
+      vi.mocked(mapApi.getMap).mockResolvedValue({ version: 'v2', polygons: [savedPolygon], objects: [] });
+      await startDrawing();
+      clickMap(100, 100);
+      clickMap(200, 100);
+      clickMap(200, 200);
+      clickMap(100, 100);
+      const save = within(screen.getByRole('region', { name: 'Polygon' })).getByRole('button', { name: 'Save' });
+      await waitFor(() => { expect(save).toBeEnabled(); });
+      await userEvent.click(save);
+      expect(await screen.findByText('Polygon saved.')).toBeInTheDocument();
+
+      act(() => { answerStalePoll(mapWith([])); });
+
+      expect(tableRows()).toHaveLength(1);
+    });
+
     it('adds objects saved elsewhere without touching the local drafts or drawing mode', async () => {
       renderWithProviders(<App />);
       const polygon = within(screen.getByRole('region', { name: 'Polygon' }));

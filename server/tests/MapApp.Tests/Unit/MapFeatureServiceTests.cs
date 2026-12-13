@@ -56,10 +56,10 @@ public class MapFeatureServiceTests
 
         public int UnpersistedPublishes { get; private set; }
 
-        public string PublishUnpersisted()
+        public Task<string> PublishUnpersistedAsync()
         {
             UnpersistedPublishes++;
-            return "unpersisted";
+            return Task.FromResult("unpersisted");
         }
 
         public Task InitializeAsync(CancellationToken cancellationToken) => Task.CompletedTask;
