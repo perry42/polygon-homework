@@ -96,6 +96,16 @@ npm run e2e                                  # Playwright against a real API and
 
 The e2e run starts its own API on port 5080 (stop yours first) and its own Vite server on port 5199. Playwright needs a Chromium: run `npx playwright install chromium` once, or set `E2E_CHROMIUM_PATH` to an installed Chrome or Chromium. See [client/e2e/README.md](client/e2e/README.md).
 
+## Known limitations
+
+- No authentication or authorisation, and no editing of existing polygons or objects (create and delete only).
+- Updates arrive by polling (default 10 s), not by push.
+- The data write and the version bump are two separate writes, so two consecutive MongoDB failures can leave a stale `ETag` until the next change.
+- Polygons crossing the antimeridian (longitude 180) are not supported, and the self-intersection check is planar while MongoDB is spherical.
+- Drawing is mouse-only; the table and forms are keyboard accessible.
+
+More detail on these and on the design decisions is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Troubleshooting
 
 - **"Port 5173 is already in use":** the dev server is pinned to 5173 because the API allows exactly that origin. Free the port, or run the client on another port and start the API with `Cors__AllowedOrigins__0=http://localhost:<port>`.
