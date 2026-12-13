@@ -37,6 +37,8 @@ Needs only Docker. This builds the API and the client images, starts MongoDB, th
 
 Or by hand: `docker compose --profile app up --build -d`, then open <http://localhost:8080>. The API is on <http://localhost:5080> (no Swagger: the container runs in Production). Stop the app with `docker compose --profile app stop api web` (MongoDB keeps running), or remove everything with `docker compose --profile app down` (the data volume is kept).
 
+To use a different MongoDB or database, copy `.env.example` to `.env` and set `MONGO_URI` and `MONGO_DB` (never commit credentials; `.env` is git-ignored). In mode B set the environment variables `MongoDb__ConnectionString` and `MongoDb__Database` instead (see Configuration).
+
 Ports 5080 and 8080 must be free, and they are the same API port as in mode B, so run one mode at a time.
 
 ### B. Development: MongoDB in Docker, API and client on your machine

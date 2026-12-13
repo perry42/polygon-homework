@@ -21,7 +21,8 @@ services:
       mongo:
         condition: service_healthy
     environment:
-      MongoDb__ConnectionString: mongodb://mongo:27017
+      MongoDb__ConnectionString: ${MONGO_URI:-mongodb://mongo:27017}
+      MongoDb__Database: ${MONGO_DB:-mapapp}
       Cors__AllowedOrigins__0: http://localhost:8080
     ports:
       - "127.0.0.1:5080:8080"
