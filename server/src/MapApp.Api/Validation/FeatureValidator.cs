@@ -5,7 +5,7 @@ using MapApp.Api.Mapping;
 namespace MapApp.Api.Validation;
 
 /// <summary>
-/// Domain validation for create requests (limits from the API contract, section 5). Pure and
+/// Domain validation for create requests (the limits documented in the README). Pure and
 /// allocation-light so it can be unit tested without a web host or database. Every method returns
 /// messages keyed by JSON path; an empty result means the input is valid.
 /// </summary>

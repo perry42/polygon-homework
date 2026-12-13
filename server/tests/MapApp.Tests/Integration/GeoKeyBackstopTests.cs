@@ -13,7 +13,7 @@ using MongoDB.Driver;
 namespace MapApp.Tests.Integration;
 
 /// <summary>
-/// Proves the contract section 5 backstop: when a polygon slips past the validator and the
+/// Proves the geometry backstop: when a polygon slips past the validator and the
 /// <c>2dsphere</c> index rejects it (Mongo error 16755), the handler answers 400, never 500.
 /// The exception is produced by the real server, so the driver's exception shapes are exercised for real.
 /// </summary>
