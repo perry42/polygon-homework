@@ -25,17 +25,21 @@ React client  --HTTP/JSON-->  Controllers  ->  MapFeatureService  ->  Repository
 
 ## Sync: one version, ETag and 304
 
-A single counter `version` represents the whole board and goes up by one on every mutation that changed data. It lives in the `mapState` document in MongoDB and is bumped with one atomic `$inc`, so concurrent writers always get distinct, increasing values. Its decimal form is the `ETag` (strong) of `GET /api/map`, and the response is `Cache-Control: no-cache`, so the browser revalidates by itself with `If-None-Match`; the client has no version logic and treats the value as opaque. On every `GET` the server reads the stored version (one primary-key lookup) and answers `304` if it matches, without reading the features. Because nothing is cached in the process, any number of API instances give the same answer and a restart loses nothing.
+One counter, `version`, represents the whole board and goes up by one on every change. It lives in the `mapState` document in MongoDB and is bumped with a single atomic `$inc`, so concurrent writers always get distinct, increasing values.
 
-Write order is features first, then the version bump. A reader captures the version before the data, so a read racing a write can return newer data under an older tag (one extra `200` later) but never older data under a newer tag. The version is for sync, not locking: mutations are never rejected because of it.
-
-**Version bump failures.** An insert is undone if the version cannot be bumped after one retry (see below), because leaving new data under the old tag would hide it from other clients. A delete cannot be undone, so it never fails the request: after one retry the error is logged and the delete still succeeds. The remaining gap is that the data changed but the version did not, until the next change. The data write and the version bump are two separate writes; only a multi-document transaction on a replica set would close this, and the compose setup runs a single standalone server.
-
-**Migration.** At startup an old `mapState` whose `version` is a string (the earlier GUID form) is reset to the number 1, and a missing document is created with 1. Both steps are idempotent and safe when several instances start together.
+- **ETag.** The decimal version is the (strong) `ETag` of `GET /api/map`, with `Cache-Control: no-cache`. The browser revalidates with `If-None-Match` by itself; the client has no version logic and treats the value as opaque.
+- **Cheap polling.** On every `GET` the server reads the stored version (one primary-key lookup) and answers `304` without reading the features if it matches.
+- **Several instances.** Nothing is cached in the process, so any number of API instances give the same answer, and a restart loses nothing.
+- **Write order.** Features are written first, then the version is bumped. A reader captures the version before the data, so a read racing a write can return newer data under an older tag (one extra `200` later) but never older data under a newer tag. The version is for sync, not locking: mutations are never rejected because of it.
+- **When the bump fails.** An insert is undone if the version cannot be bumped after one retry, because new data under the old tag would stay hidden from other clients. A delete cannot be undone, so it still succeeds: the error is logged, and other clients see the deletion at the next change. The data write and the version bump are two separate writes; only a multi-document transaction on a replica set would close that gap, and the compose setup runs a single standalone server.
+- **Migration.** At startup, an old `mapState` whose `version` is a string (the earlier GUID form) is reset to the number 1, and a missing document is created with 1. Both steps are idempotent and safe when several instances start together.
 
 ## Validation and geometry
 
-Self-intersecting polygons are rejected by our own segment-intersection check (non-adjacent edges, O(n^2), fine for at most 500 vertices) because it can name the crossing edges in a message the user can act on. MongoDB's own `2dsphere` rejection remains as a backstop and is mapped to `400`, never `500`. MongoDB accepts a small polygon in either ring orientation (verified by an integration test), so orientation is normalised for consistency, not because the database requires it. A ring whose planar area is below `1e-12` square degrees (all vertices on one line) is rejected with a clear `400`, because a polygon without area cannot be seen or selected on the map. Caveat: our check is planar (lon as x, lat as y) while MongoDB works on a sphere, so a very large polygon can pass ours and still be refused by MongoDB; that case lands in the backstop with a generic message. For the same reason the centroid is a planar area-weighted centroid and may lie outside a concave polygon.
+- **Self-intersection.** Our own segment-intersection check rejects self-crossing polygons (non-adjacent edges, O(n^2), fine for at most 500 vertices), because it can name the crossing edges in a message the user can act on. MongoDB's `2dsphere` rejection remains as a backstop and is mapped to `400`, never `500`.
+- **No area.** A ring whose planar area is below `1e-12` square degrees (all vertices on one line) is rejected with a clear `400`: such a polygon cannot be seen or selected on the map.
+- **Ring orientation.** MongoDB accepts a small polygon in either orientation (checked by an integration test), so rings are normalised to counter-clockwise for consistency, not because the database requires it.
+- **Planar versus spherical.** Our checks treat lon as x and lat as y, while MongoDB works on a sphere. A very large polygon can pass ours and still be refused by MongoDB; that case lands in the backstop with a generic message. For the same reason the centroid is a planar area-weighted centroid and may lie outside a concave polygon.
 
 ## Atomic bulk writes
 
@@ -68,7 +72,7 @@ MongoDB `insertMany` is not transactional on a standalone server, and the compos
 
 ## Packaging
 
-`docker compose --profile app up --build` builds two small images: the API (multi-stage .NET SDK to ASP.NET runtime, non-root user) and the client (Vite build served by nginx), and runs them next to MongoDB. The API address is baked into the client at build time (`VITE_API_BASE_URL`) and the API allows exactly one browser origin (`Cors__AllowedOrigins__0`), so both are set together in `docker-compose.yml`. The containers run in Production, so Swagger is off. There is no TLS or authentication; see the limitations above before exposing this beyond a workstation.
+`docker compose --profile app up --build` builds two small images: the API (multi-stage .NET SDK to ASP.NET runtime, non-root user) and the client (Vite build served by nginx), and runs them next to MongoDB. The API address is baked into the client at build time (`VITE_API_BASE_URL`) and the API allows exactly one browser origin (`Cors__AllowedOrigins__0`), so both are set together in `docker-compose.yml`. The containers run in Production, so Swagger is off. This mode is meant for a single machine: the ports are bound to `localhost`, and serving other hosts would need a reverse proxy and a different CORS and host configuration. There is no TLS or authentication; see the limitations above.
 
 ## Next steps
 
